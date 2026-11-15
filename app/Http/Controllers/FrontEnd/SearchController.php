@@ -41,7 +41,13 @@ class SearchController extends Controller
         $hotelId = $request->input('hotel_id');
         $categoryId = $request->input('category_id');
         $roomTypeId = $request->input('room_type_id');
-        $personNumber = max(1, (int)$request->input('person_number', 1));
+        // Số khách: ưu tiên tách riêng người lớn / trẻ em (form trang chủ), fallback về tổng số khách (person_number)
+        $hasGuestSplit = $request->filled('adult_number') || $request->filled('children_number');
+        $adultNumber = max(1, (int)$request->input('adult_number', 1));
+        $childrenNumber = max(0, (int)$request->input('children_number', 0));
+        $personNumber = $hasGuestSplit
+            ? $adultNumber + $childrenNumber
+            : max(1, (int)$request->input('person_number', 1));
         $minPrice = $request->filled('min_price') ? (float)$request->input('min_price') : null;
         $maxPrice = $request->filled('max_price') ? (float)$request->input('max_price') : null;
         $selectedFacilities = array_values(array_filter(array_map('intval', (array)$request->input('facilities', []))));
@@ -104,7 +110,16 @@ class SearchController extends Controller
                         });
                 });
             })
-            ->when($request->filled('person_number'), function ($q) use ($personNumber) {
+            ->when($hasGuestSplit, function ($q) use ($adultNumber, $personNumber) {
+                // Người lớn phải vừa sức chứa tiêu chuẩn; tổng khách phải vừa sức chứa + số trẻ em tối đa của phòng
+                $q->where(function ($sub) use ($adultNumber) {
+                    $sub->whereRaw('COALESCE(NULLIF(capacity, 0), number_people, 2) >= ?', [$adultNumber])
+                        ->orWhereHas('roomType', function ($tq) use ($adultNumber) {
+                            $tq->where('person_number', '>=', $adultNumber);
+                        });
+                })->whereRaw('COALESCE(NULLIF(capacity, 0), number_people, 2) + COALESCE(max_children, 1) >= ?', [$personNumber]);
+            })
+            ->when(!$hasGuestSplit && $request->filled('person_number'), function ($q) use ($personNumber) {
                 $q->where(function ($sub) use ($personNumber) {
                     $sub->whereRaw('COALESCE(NULLIF(capacity, 0), number_people, 2) >= ?', [$personNumber])
                         ->orWhereHas('roomType', function ($tq) use ($personNumber) {

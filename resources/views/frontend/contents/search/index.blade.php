@@ -232,7 +232,7 @@
                         $activeChips[] = ['label' => $priceLabel, 'url' => route('search.index', $q)];
                     }
                     if (!empty($personNumber) && (int)$personNumber > 1) {
-                        $q = $baseQuery; unset($q['person_number'], $q['page']);
+                        $q = $baseQuery; unset($q['person_number'], $q['adult_number'], $q['children_number'], $q['page']);
                         $activeChips[] = ['label' => 'Sức chứa ≥ ' . $personNumber . ' khách', 'url' => route('search.index', $q)];
                     }
                     if (!empty($onlyAvailable)) {

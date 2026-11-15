@@ -18,7 +18,7 @@
         <div class="p-4 rounded" style="background-color: var(--surface);">
             <form action="{{ route('search.index') }}" method="GET">
                 <div class="row g-3 align-items-end">
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-6">
                         <label class="form-label fw-bold text-dark mb-1" for="homePlaceInput">Điểm đến / Khách sạn</label>
                         <input type="text" class="form-control" name="place" id="homePlaceInput" list="homePlaceSuggestions" autocomplete="off" placeholder="VD: Hạ Long, Đà Nẵng, Suite..." />
                         <datalist id="homePlaceSuggestions">
@@ -58,15 +58,13 @@
                             @endif
                         </select>
                     </div>
-                    <div class="col-lg-1 col-md-4 col-sm-6">
-                        <label class="form-label fw-bold text-dark mb-1" for="homePersonNumber">Khách</label>
-                        <select class="form-select tabular-nums" name="person_number" id="homePersonNumber" title="Số khách">
-                            <option value="" selected>Tất cả</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="3">3</option>
-                            <option value="4">4+</option>
-                        </select>
+                    <div class="col-lg-1 col-md-2 col-6">
+                        <label class="form-label fw-bold text-dark mb-1 text-nowrap" for="homeAdultNumber">Người lớn</label>
+                        <input type="number" class="form-control tabular-nums" name="adult_number" id="homeAdultNumber" value="2" min="1" max="20" step="1" required title="Số người lớn" />
+                    </div>
+                    <div class="col-lg-1 col-md-2 col-6">
+                        <label class="form-label fw-bold text-dark mb-1 text-nowrap" for="homeChildrenNumber">Trẻ em</label>
+                        <input type="number" class="form-control tabular-nums" name="children_number" id="homeChildrenNumber" value="0" min="0" max="10" step="1" title="Số trẻ em" />
                     </div>
                     <div class="col-lg-2 col-md-4">
                         <button type="submit" class="btn btn-primary w-100" style="min-height: 46px;">
