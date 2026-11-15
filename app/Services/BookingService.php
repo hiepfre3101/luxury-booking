@@ -664,6 +664,18 @@ class BookingService
                 ]);
             }
 
+            // Chỉ ghi nhận No-Show sau giờ chốt (qua nửa đêm ngày nhận phòng, hoặc ngày dự kiến đến nếu đã xác nhận check-in muộn)
+            if ($newStatus === BookingModel::STATUS_NO_SHOW && !$lockedBooking->canBeMarkedNoShow()) {
+                $deadline = $lockedBooking->arrival_deadline_date;
+                throw ValidationException::withMessages([
+                    'status' => [
+                        'Chưa thể ghi nhận vắng mặt (No-Show): khách vẫn có thể đến nhận phòng đến hết ngày '
+                        . ($deadline ? $deadline->format('d/m/Y') : 'nhận phòng')
+                        . ($lockedBooking->hasConfirmedLateArrival() ? ' (ngày dự kiến đến đã xác nhận check-in muộn).' : '.')
+                    ],
+                ]);
+            }
+
             // Chặn làm thủ tục Check-in cho các đơn có ngày nhận phòng ở tương lai xa (> 7 ngày)
             if ($newStatus === BookingModel::STATUS_CHECKED_IN && !empty($lockedBooking->check_in_date)) {
                 $scheduledCheckIn = Carbon::parse($lockedBooking->check_in_date)->startOfDay();
@@ -809,7 +821,17 @@ class BookingService
             } elseif ($newStatus === BookingModel::STATUS_NO_SHOW) {
                 $lockedBooking->cancelled_at = now();
                 $lockedBooking->cancel_reason = $note ?: 'Khách hàng không đến nhận phòng (No-Show)';
-                $note = trim(($note ? $note . ' ' : '') . '(Đã ghi nhận vắng mặt No-Show và giải phóng quỹ phòng)');
+
+                // Phí No-Show = số đêm đã giữ phòng (check-in muộn đã xác nhận) + đêm của ngày phải có mặt; mặc định 1 đêm
+                $chargeNights = $lockedBooking->no_show_charge_nights;
+                $fee = round($lockedBooking->nightly_rate * $chargeNights);
+                $lockedBooking->no_show_fee = $fee;
+
+                $note = trim(($note ? $note . ' ' : '')
+                    . '(Đã ghi nhận vắng mặt No-Show và giải phóng quỹ phòng. Phí No-Show: '
+                    . number_format($fee, 0, ',', '.') . " VNĐ cho {$chargeNights} đêm"
+                    . ($lockedBooking->held_nights > 0 ? ", gồm {$lockedBooking->held_nights} đêm giữ phòng check-in muộn" : '')
+                    . ')');
             }
 
             if ($actorType === 'admin' && !empty($note)) {
@@ -927,6 +949,218 @@ class BookingService
 
             return $lockedBooking;
         });
+    }
+
+    /**
+     * Khách hàng gửi yêu cầu Check-in muộn kèm ngày dự kiến đến.
+     * Đơn giữ nguyên ngày nhận/trả phòng và tổng tiền: các đêm trước ngày dự kiến đến là đêm giữ phòng (tính 100% giá).
+     * Yêu cầu chỉ có hiệu lực (chặn No-Show) sau khi quản trị viên xác nhận.
+     */
+    public function requestLateArrival(
+        BookingModel $booking,
+        string $expectedArrivalDate,
+        ?string $note = null,
+        ?int $guestId = null,
+        ?string $guestName = null
+    ): BookingModel {
+        return DB::transaction(function () use ($booking, $expectedArrivalDate, $note, $guestId, $guestName) {
+            $locked = BookingModel::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+            if (!$locked->canRequestLateArrival()) {
+                throw ValidationException::withMessages([
+                    'expected_arrival_date' => ['Đơn đặt phòng này không thể gửi yêu cầu check-in muộn (đơn đã kết thúc, đã nhận phòng hoặc đã được xác nhận check-in muộn).'],
+                ]);
+            }
+
+            $arrival = $this->validateExpectedArrivalDate($locked, $expectedArrivalDate);
+            $note = trim((string)$note);
+
+            $locked->late_arrival_status = BookingModel::LATE_ARRIVAL_REQUESTED;
+            $locked->expected_arrival_date = $arrival->format('Y-m-d');
+            $locked->late_arrival_note = $note !== '' ? mb_substr($note, 0, 500) : null;
+            $locked->late_arrival_requested_at = now();
+            $locked->late_arrival_confirmed_at = null;
+            $locked->late_arrival_confirmed_by = null;
+            $locked->save();
+
+            $heldNights = Carbon::parse($locked->check_in_date)->startOfDay()->diffInDays($arrival);
+            BookingStatusHistoryModel::create([
+                'booking_id' => $locked->id,
+                'from_status' => $locked->status,
+                'to_status' => $locked->status,
+                'changed_by_type' => 'guest',
+                'changed_by_id' => $guestId,
+                'changed_by_name' => $guestName ?: ($locked->name ?: 'Khách hàng'),
+                'note' => 'Khách yêu cầu check-in muộn, dự kiến đến ngày ' . $arrival->format('d/m/Y')
+                    . ($heldNights > 0 ? " ({$heldNights} đêm giữ phòng)" : '')
+                    . ($note !== '' ? ". Ghi chú: {$note}" : ''),
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Quản trị viên xác nhận hoặc từ chối Check-in muộn. Có thể xác nhận trực tiếp
+     * (khách báo qua điện thoại) dù khách chưa gửi yêu cầu trên hệ thống.
+     */
+    public function reviewLateArrival(
+        BookingModel $booking,
+        bool $approve,
+        ?string $expectedArrivalDate = null,
+        ?string $adminNote = null,
+        ?int $adminId = null,
+        ?string $adminName = null
+    ): BookingModel {
+        return DB::transaction(function () use ($booking, $approve, $expectedArrivalDate, $adminNote, $adminId, $adminName) {
+            $locked = BookingModel::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+            if (!in_array($locked->booking_status, [BookingModel::STATUS_PENDING, BookingModel::STATUS_CONFIRMED], true)) {
+                throw ValidationException::withMessages([
+                    'late_arrival' => ['Chỉ xử lý check-in muộn cho đơn đang Chờ xác nhận hoặc Đã xác nhận.'],
+                ]);
+            }
+
+            $adminNote = trim((string)$adminNote);
+
+            if ($approve) {
+                $arrival = $this->validateExpectedArrivalDate($locked, (string)($expectedArrivalDate ?: $locked->expected_arrival_date), false);
+                $locked->late_arrival_status = BookingModel::LATE_ARRIVAL_CONFIRMED;
+                $locked->expected_arrival_date = $arrival->format('Y-m-d');
+                $locked->late_arrival_confirmed_at = now();
+                $locked->late_arrival_confirmed_by = $adminId;
+                if (empty($locked->late_arrival_requested_at)) {
+                    $locked->late_arrival_requested_at = now();
+                }
+                $locked->save();
+
+                $held = $locked->held_nights;
+                $logNote = 'Xác nhận check-in muộn: khách dự kiến đến ngày ' . $arrival->format('d/m/Y')
+                    . ($held > 0
+                        ? ". Giữ phòng {$held} đêm (" . number_format(round($locked->nightly_rate * $held), 0, ',', '.') . ' VNĐ, đã nằm trong tổng tiền đơn)'
+                        : '')
+                    . ($adminNote !== '' ? ". Ghi chú: {$adminNote}" : '');
+                $title = "Đơn #{$locked->booking_code}: Đã xác nhận check-in muộn";
+                $message = 'Khách sạn đã xác nhận giữ phòng đến ngày ' . $arrival->format('d/m/Y') . '.'
+                    . ($held > 0 ? " Các đêm giữ phòng ({$held} đêm) vẫn được tính theo giá phòng đã đặt." : '');
+            } else {
+                if ($locked->late_arrival_status !== BookingModel::LATE_ARRIVAL_REQUESTED) {
+                    throw ValidationException::withMessages([
+                        'late_arrival' => ['Không có yêu cầu check-in muộn nào đang chờ xử lý.'],
+                    ]);
+                }
+                $locked->late_arrival_status = BookingModel::LATE_ARRIVAL_REJECTED;
+                $locked->late_arrival_confirmed_at = null;
+                $locked->late_arrival_confirmed_by = $adminId;
+                $locked->save();
+
+                $logNote = 'Từ chối yêu cầu check-in muộn' . ($adminNote !== '' ? ". Lý do: {$adminNote}" : '');
+                $title = "Đơn #{$locked->booking_code}: Yêu cầu check-in muộn không được chấp nhận";
+                $message = 'Khách sạn không thể giữ phòng theo ngày dự kiến đến của Quý khách. Vui lòng đến nhận phòng đúng ngày '
+                    . Carbon::parse($locked->check_in_date)->format('d/m/Y') . ' hoặc liên hệ Hotline để được hỗ trợ.'
+                    . ($adminNote !== '' ? " Lý do: {$adminNote}" : '');
+            }
+
+            BookingStatusHistoryModel::create([
+                'booking_id' => $locked->id,
+                'from_status' => $locked->status,
+                'to_status' => $locked->status,
+                'changed_by_type' => 'admin',
+                'changed_by_id' => $adminId,
+                'changed_by_name' => $adminName ?: 'Quản trị viên',
+                'note' => $logNote,
+            ]);
+
+            if ($locked->guest_id) {
+                UserNotificationModel::create([
+                    'guest_id' => $locked->guest_id,
+                    'booking_id' => $locked->id,
+                    'title' => $title,
+                    'message' => $message,
+                    'type' => 'booking_late_arrival_' . ($approve ? 'confirmed' : 'rejected'),
+                    'is_read' => false,
+                ]);
+            }
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Ngày dự kiến đến phải nằm trong [ngày nhận phòng, ngày trả phòng - 1] và (với khách) không ở quá khứ.
+     */
+    protected function validateExpectedArrivalDate(BookingModel $booking, string $rawDate, bool $disallowPast = true): Carbon
+    {
+        try {
+            $arrival = Carbon::parse($rawDate)->startOfDay();
+        } catch (\Throwable $e) {
+            throw ValidationException::withMessages([
+                'expected_arrival_date' => ['Ngày dự kiến đến không hợp lệ.'],
+            ]);
+        }
+
+        $checkIn = Carbon::parse($booking->check_in_date)->startOfDay();
+        $lastNight = Carbon::parse($booking->check_out_date)->startOfDay()->subDay();
+
+        if ($arrival->lt($checkIn) || $arrival->gt($lastNight)) {
+            throw ValidationException::withMessages([
+                'expected_arrival_date' => [
+                    'Ngày dự kiến đến phải nằm trong khoảng từ ' . $checkIn->format('d/m/Y') . ' đến ' . $lastNight->format('d/m/Y') . ' (trước ngày trả phòng ít nhất 1 đêm).'
+                ],
+            ]);
+        }
+
+        if ($disallowPast && $arrival->lt(Carbon::today())) {
+            throw ValidationException::withMessages([
+                'expected_arrival_date' => ['Ngày dự kiến đến không được ở trong quá khứ.'],
+            ]);
+        }
+
+        return $arrival;
+    }
+
+    /**
+     * Kiểm toán đêm (Night Audit): tự động ghi nhận No-Show cho các đơn Đã xác nhận mà khách không đến
+     * khi đã qua ngày phải có mặt (ngày nhận phòng hoặc ngày dự kiến đến đã xác nhận check-in muộn).
+     * Bỏ qua đơn có yêu cầu check-in muộn đang chờ duyệt để lễ tân xử lý thủ công, tránh đánh No-Show nhầm.
+     */
+    public function markNoShowBookings(): array
+    {
+        $today = Carbon::today()->format('Y-m-d');
+
+        $candidates = BookingModel::where(function ($q) {
+                $q->where('status', BookingModel::STATUS_CONFIRMED)
+                    ->orWhere('booking_status', BookingModel::STATUS_CONFIRMED);
+            })
+            ->where('check_in_date', '<', $today)
+            ->get();
+
+        $result = ['marked' => 0, 'skipped_pending_review' => 0];
+
+        foreach ($candidates as $booking) {
+            if ($booking->late_arrival_status === BookingModel::LATE_ARRIVAL_REQUESTED) {
+                $result['skipped_pending_review']++;
+                continue;
+            }
+            if (!$booking->canBeMarkedNoShow()) {
+                continue;
+            }
+
+            try {
+                $this->transitionStatus(
+                    $booking,
+                    BookingModel::STATUS_NO_SHOW,
+                    'Kiểm toán đêm: Hệ thống tự động ghi nhận khách không đến nhận phòng.',
+                    'system',
+                    null
+                );
+                $result['marked']++;
+            } catch (\Throwable $e) {
+                Log::warning("Auto no-show booking #{$booking->id} skipped: " . $e->getMessage());
+            }
+        }
+
+        return $result;
     }
 
     /**

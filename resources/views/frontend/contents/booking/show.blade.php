@@ -101,6 +101,16 @@
                             <p class="mb-2"><strong>Ngày nhận phòng:</strong> <span class="tabular-nums">{{ date('d/m/Y', strtotime($booking->check_in_date)) }}</span></p>
                             <p class="mb-2"><strong>Ngày trả phòng:</strong> <span class="tabular-nums">{{ date('d/m/Y', strtotime($booking->check_out_date)) }}</span></p>
                             <p class="mb-2"><strong>Số đêm lưu trú:</strong> <span class="tabular-nums">{{ $booking->total_nights ?? 1 }} đêm ({{ $booking->quantity ?? 1 }} phòng)</span></p>
+                            @if(!empty($booking->late_arrival_status))
+                                <p class="mb-2">
+                                    <strong>Check-in muộn:</strong>
+                                    <span class="tabular-nums">dự kiến đến {{ \Carbon\Carbon::parse($booking->expected_arrival_date)->format('d/m/Y') }}</span>
+                                    <span class="badge {{ $booking->late_arrival_status === 'confirmed' ? 'bg-success' : ($booking->late_arrival_status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark') }} py-1 px-2">{{ $booking->late_arrival_label }}</span>
+                                    @if($booking->held_nights > 0)
+                                        <span class="text-muted d-block small tabular-nums mt-1">Gồm {{ $booking->held_nights }} đêm giữ phòng (tính trong tổng tiền)</span>
+                                    @endif
+                                </p>
+                            @endif
                             <p class="mb-2"><strong>Phương thức thanh toán:</strong> {{ optional($booking->payment)->name ?? 'Thanh toán tại quầy' }}</p>
                             <p class="mb-0">
                                 <strong>Trạng thái thanh toán:</strong>
@@ -352,8 +362,9 @@
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-3">Khách sạn sẽ tiếp nhận yêu cầu và chuẩn bị chu đáo trước giờ Quý khách nhận phòng (ví dụ: giờ đến trễ, cần phòng tầng cao, giường phụ...).</p>
+                @include('frontend.partials.late_arrival_fields', ['lateBooking' => $booking])
                 <div class="mb-0">
-                    <label class="form-label fw-bold">Nội dung yêu cầu đặc biệt <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold">Nội dung yêu cầu đặc biệt</label>
                     <textarea name="note" rows="3" class="form-control" placeholder="Nhập ghi chú yêu cầu của Quý khách..." required></textarea>
                 </div>
             </div>

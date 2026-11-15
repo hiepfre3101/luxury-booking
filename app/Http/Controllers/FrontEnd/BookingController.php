@@ -324,10 +324,14 @@ class BookingController extends Controller
      */
     public function addSpecialRequest(Request $request, $id)
     {
+        $isLateArrival = $request->boolean('late_arrival');
         $request->validate([
-            'note' => 'required|string|max:500',
+            'note' => ($isLateArrival ? 'nullable' : 'required') . '|string|max:500',
+            'expected_arrival_date' => $isLateArrival ? 'required|date' : 'nullable',
         ], [
             'note.required' => 'Vui lòng nhập nội dung yêu cầu đặc biệt của Quý khách.',
+            'expected_arrival_date.required' => 'Vui lòng chọn ngày dự kiến đến nhận phòng.',
+            'expected_arrival_date.date' => 'Ngày dự kiến đến không hợp lệ.',
         ]);
 
         $booking = BookingModel::findOrFail($id);
@@ -352,6 +356,25 @@ class BookingController extends Controller
         }
 
         $newNote = trim((string)$request->input('note'));
+
+        if ($isLateArrival) {
+            try {
+                $this->bookingService->requestLateArrival(
+                    $booking,
+                    (string)$request->input('expected_arrival_date'),
+                    $newNote,
+                    $currentGuestId ?: null,
+                    $booking->name
+                );
+            } catch (\Illuminate\Validation\ValidationException $ve) {
+                $firstErr = collect($ve->errors())->flatten()->first() ?: 'Không thể gửi yêu cầu check-in muộn.';
+                return redirect()->back()->with('error', $firstErr);
+            }
+
+            // Ghi chú đã được lưu kèm yêu cầu check-in muộn & lịch sử xử lý
+            return redirect()->back()->with('success', 'Đã gửi yêu cầu check-in muộn. Khách sạn sẽ xác nhận và thông báo lại cho Quý khách.');
+        }
+
         $timestamp = now()->format('d/m/Y H:i');
         $appendStr = "[{$timestamp} Khách yêu cầu]: {$newNote}";
         $booking->note = trim(($booking->note ? $booking->note . "\n" : '') . $appendStr);

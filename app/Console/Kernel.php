@@ -3,6 +3,7 @@
 namespace App\Console;
 
 use App\Console\Commands\CleanupExpiredBookingsCommand;
+use App\Console\Commands\MarkNoShowBookingsCommand;
 use App\Services\BookingService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
@@ -16,6 +17,7 @@ class Kernel extends ConsoleKernel
      */
     protected $commands = [
         CleanupExpiredBookingsCommand::class,
+        MarkNoShowBookingsCommand::class,
     ];
 
     /**
@@ -27,6 +29,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('bookings:cleanup-expired --timeout=30')->everyFiveMinutes();
+
+        // Kiểm toán đêm: ghi nhận No-Show sau giờ chốt (qua nửa đêm ngày khách phải có mặt)
+        $schedule->command('bookings:mark-no-show')->dailyAt('00:30');
 
         $schedule->call(function () {
             app(BookingService::class)->syncAllRoomsOccupancyStatus();

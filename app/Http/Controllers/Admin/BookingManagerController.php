@@ -465,4 +465,40 @@ class BookingManagerController extends Controller
 
         return redirect()->back()->with('success', 'Đã đổi sang phòng mới thành công cho đơn #' . $booking->booking_code . '!');
     }
+
+    /**
+     * Xác nhận / từ chối yêu cầu Check-in muộn (hoặc xác nhận trực tiếp khi khách báo qua điện thoại).
+     */
+    public function reviewLateArrival(Request $request, $id)
+    {
+        $booking = BookingModel::findOrFail($id);
+        $request->validate([
+            'decision' => 'required|in:approve,reject',
+            'expected_arrival_date' => 'required_if:decision,approve|nullable|date',
+            'late_arrival_admin_note' => 'nullable|string|max:500',
+        ], [
+            'expected_arrival_date.required_if' => 'Vui lòng chọn ngày khách dự kiến đến.',
+        ]);
+
+        $approve = $request->input('decision') === 'approve';
+
+        try {
+            $currentAdmin = Auth::guard('admin')->user();
+            $this->bookingService->reviewLateArrival(
+                $booking,
+                $approve,
+                $request->input('expected_arrival_date'),
+                $request->input('late_arrival_admin_note'),
+                $currentAdmin ? (int)$currentAdmin->id : null,
+                $currentAdmin ? ($currentAdmin->name ?: $currentAdmin->user_name) : 'Quản trị viên'
+            );
+        } catch (\Illuminate\Validation\ValidationException $ve) {
+            $firstErr = collect($ve->errors())->flatten()->first() ?: 'Không thể xử lý yêu cầu check-in muộn.';
+            return redirect()->back()->with('error', $firstErr);
+        }
+
+        return redirect()->back()->with('success', $approve
+            ? 'Đã xác nhận check-in muộn cho đơn #' . $booking->booking_code . '.'
+            : 'Đã từ chối yêu cầu check-in muộn của đơn #' . $booking->booking_code . '.');
+    }
 }
