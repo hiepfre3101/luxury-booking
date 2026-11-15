@@ -827,11 +827,23 @@ class BookingService
                 $fee = round($lockedBooking->nightly_rate * $chargeNights);
                 $lockedBooking->no_show_fee = $fee;
 
+                // Hướng dẫn đối soát cho lễ tân (trạng thái thanh toán vẫn do lễ tân cập nhật thủ công)
+                if ($lockedBooking->payment_status === BookingModel::PAYMENT_PAID) {
+                    $refundAmount = max(0, (float)$lockedBooking->total_price - $fee);
+                    $settlement = $refundAmount > 0
+                        ? 'Khách đã thanh toán ' . number_format((float)$lockedBooking->total_price, 0, ',', '.') . ' VNĐ: cần hoàn lại '
+                            . number_format($refundAmount, 0, ',', '.') . ' VNĐ (= tổng tiền − phí No-Show), khách sạn giữ lại phí No-Show.'
+                        : 'Khách đã thanh toán, phí No-Show bằng toàn bộ giá trị đơn: không hoàn tiền.';
+                } else {
+                    $settlement = 'Khách chưa thanh toán: cần thu phí No-Show ' . number_format($fee, 0, ',', '.')
+                        . ' VNĐ qua tiền cọc hoặc thẻ bảo lãnh.';
+                }
+
                 $note = trim(($note ? $note . ' ' : '')
                     . '(Đã ghi nhận vắng mặt No-Show và giải phóng quỹ phòng. Phí No-Show: '
                     . number_format($fee, 0, ',', '.') . " VNĐ cho {$chargeNights} đêm"
                     . ($lockedBooking->held_nights > 0 ? ", gồm {$lockedBooking->held_nights} đêm giữ phòng check-in muộn" : '')
-                    . ')');
+                    . '. ' . $settlement . ')');
             }
 
             if ($actorType === 'admin' && !empty($note)) {

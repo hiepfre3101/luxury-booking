@@ -171,6 +171,24 @@
                                     <td>Phí vắng mặt (No-Show) — {{ $booking->no_show_charge_nights }} đêm:</td>
                                     <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
                                 </tr>
+                                @php $nsRefund = max(0, (float)$booking->total_price - (float)$booking->no_show_fee); @endphp
+                                @if($booking->payment_status === 'paid')
+                                <tr class="table-warning font-weight-bold">
+                                    <td>
+                                        Cần hoàn lại cho khách (tổng tiền − phí No-Show):
+                                        <div class="font-weight-normal text-muted small mt-1">Khách đã thanh toán {{ number_format($booking->total_price) }} VNĐ. Sau khi hoàn, giữ trạng thái "Đã thanh toán" để phí No-Show được tính vào thực thu.</div>
+                                    </td>
+                                    <td class="text-nowrap">{{ number_format($nsRefund) }} VNĐ</td>
+                                </tr>
+                                @elseif($booking->payment_status === 'unpaid')
+                                <tr class="table-warning font-weight-bold">
+                                    <td>
+                                        Cần thu phí No-Show qua tiền cọc / thẻ bảo lãnh:
+                                        <div class="font-weight-normal text-muted small mt-1">Sau khi thu, cập nhật trạng thái thanh toán sang "Đã thanh toán".</div>
+                                    </td>
+                                    <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
+                                </tr>
+                                @endif
                                 @endif
                                 @if($booking->discount_amount > 0)
                                 <tr class="text-danger font-weight-bold">
@@ -444,6 +462,26 @@
                         <i class="fas fa-lock mr-1"></i> Đơn đặt phòng đã ở trạng thái kết thúc (<strong>{{ $booking->status_label }}</strong>), không thể chuyển sang trạng thái khác.
 
                     </div>
+
+                    @if($booking->status === 'no_show')
+                        {{-- Lễ tân cập nhật thủ công trạng thái thanh toán sau khi hoàn tiền / thu phí No-Show (giữ nguyên status) --}}
+                        <form action="{{ route('admin.booking.status', $booking->id) }}" method="POST" class="mt-3">
+                            @csrf
+                            <input type="hidden" name="status" value="no_show">
+                            <div class="form-group mb-2">
+                                <label class="font-weight-bold text-gray-700">Cập nhật trạng thái thanh toán (đối soát phí No-Show)</label>
+                                <select name="payment_status" class="form-control">
+                                    @foreach(\App\Models\Frontend\BookingModel::PAYMENT_LABELS as $pKey => $pLabel)
+                                        <option value="{{ $pKey }}" {{ $booking->payment_status === $pKey ? 'selected' : '' }}>{{ $pLabel }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">"Đã thanh toán" = khách sạn đã giữ/thu được phí No-Show (tính vào thực thu).</small>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm btn-block font-weight-bold">
+                                <i class="fas fa-save mr-1"></i> Lưu Trạng Thái Thanh Toán
+                            </button>
+                        </form>
+                    @endif
 
                 @endif
 

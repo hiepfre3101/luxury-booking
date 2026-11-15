@@ -366,6 +366,7 @@ class BookingManagerController extends Controller
     {
         $booking = BookingModel::findOrFail($id);
         $newStatus = $request->input('status');
+        $originalStatus = $booking->status;
         $note = $request->input('admin_note', '');
 
         // Trích xuất và cấu trúc hóa thông tin gán số phòng & phụ thu Minibar (không thêm table)
@@ -408,13 +409,30 @@ class BookingManagerController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
+        $statusUnchanged = $newStatus === $originalStatus;
+
         if ($explicitPaymentStatus !== null) {
             $booking = $booking->fresh();
+            $oldPaymentLabel = $booking->payment_status_label;
             $booking->payment_status = $explicitPaymentStatus;
             if ($booking->payment_status === BookingModel::PAYMENT_PAID && !$booking->paid_at) {
                 $booking->paid_at = now();
             }
             $booking->save();
+
+            \App\Models\Frontend\BookingStatusHistoryModel::create([
+                'booking_id' => $booking->id,
+                'from_status' => $booking->status,
+                'to_status' => $booking->status,
+                'changed_by_type' => 'admin',
+                'changed_by_id' => Auth::guard('admin')->id(),
+                'note' => 'Cập nhật trạng thái thanh toán: "' . $oldPaymentLabel . '" → "' . $booking->payment_status_label . '"',
+            ]);
+        }
+
+        if ($statusUnchanged) {
+            return redirect()->back()
+                ->with('success', 'Đã cập nhật đơn #' . $booking->booking_code . ($explicitPaymentStatus !== null ? ' (trạng thái thanh toán: "' . $booking->payment_status_label . '").' : '.'));
         }
 
         return redirect()->back()
