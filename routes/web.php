@@ -148,6 +148,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
         Route::post('booking/{id}', 'Admin\BookingManagerController@update')->where('id', '[0-9]+')->name('booking.update');
         Route::post('booking/status/{id}', 'Admin\BookingManagerController@updateStatus')->where('id', '[0-9]+')->name('booking.status');
         Route::post('booking/relocate/{id}', 'Admin\BookingManagerController@relocate')->where('id', '[0-9]+')->name('booking.relocate');
+        Route::post('booking/late-arrival/{id}', 'Admin\BookingManagerController@reviewLateArrival')->where('id', '[0-9]+')->name('booking.late_arrival');
         Route::post('booking/delete/{id}', 'Admin\BookingManagerController@destroy')->where('id', '[0-9]+')->name('booking.destroy');
 
         // 3. Lịch đặt phòng trực quan (Day / Week / Month)

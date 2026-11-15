@@ -136,6 +136,11 @@
                             <span class="mx-1">·</span>
                             <span class="text-warning font-weight-bold"><i class="fas fa-clock"></i> Chờ thu: {{ number_format($pendingCollectionRevenue ?? 0) }}đ</span>
                         </div>
+                        @if(($noShowRevenue ?? 0) > 0)
+                            <div class="stat-subtext mt-1 text-muted">
+                                <i class="fas fa-user-slash"></i> Gồm phí No-Show: {{ number_format($noShowRevenue) }}đ
+                            </div>
+                        @endif
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>

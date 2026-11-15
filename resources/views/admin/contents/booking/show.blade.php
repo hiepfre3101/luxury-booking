@@ -149,6 +149,47 @@
                                     <td class="text-muted font-weight-bold">Tạm tính ({{ $booking->nights }} đêm &times; {{ $booking->room_number }} phòng):</td>
                                     <td class="font-weight-bold text-nowrap">{{ number_format($booking->subtotal_price ?: $booking->total_price) }} VNĐ</td>
                                 </tr>
+                                @if($booking->held_nights > 0)
+                                @php
+                                    $laSubtotal = (float)($booking->subtotal_price ?: $booking->total_price);
+                                    $laHeldAmount = round($laSubtotal / max(1, (int)$booking->nights) * $booking->held_nights);
+                                @endphp
+                                <tr class="text-muted">
+                                    <td class="pl-4 small">
+                                        Trong đó: {{ $booking->held_nights }} đêm giữ phòng check-in muộn
+                                        ({{ \Carbon\Carbon::parse($booking->check_in_date)->format('d/m') }} – {{ \Carbon\Carbon::parse($booking->expected_arrival_date)->subDay()->format('d/m') }})
+                                    </td>
+                                    <td class="small text-nowrap">{{ number_format($laHeldAmount) }} VNĐ</td>
+                                </tr>
+                                <tr class="text-muted">
+                                    <td class="pl-4 small">Trong đó: {{ $booking->nights - $booking->held_nights }} đêm lưu trú thực tế</td>
+                                    <td class="small text-nowrap">{{ number_format($laSubtotal - $laHeldAmount) }} VNĐ</td>
+                                </tr>
+                                @endif
+                                @if($booking->status === 'no_show' && $booking->no_show_fee !== null)
+                                <tr class="table-dark font-weight-bold">
+                                    <td>Phí vắng mặt (No-Show) — {{ $booking->no_show_charge_nights }} đêm:</td>
+                                    <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
+                                </tr>
+                                @php $nsRefund = max(0, (float)$booking->total_price - (float)$booking->no_show_fee); @endphp
+                                @if($booking->payment_status === 'paid')
+                                <tr class="table-warning font-weight-bold">
+                                    <td>
+                                        Cần hoàn lại cho khách (tổng tiền − phí No-Show):
+                                        <div class="font-weight-normal text-muted small mt-1">Khách đã thanh toán {{ number_format($booking->total_price) }} VNĐ. Sau khi hoàn, giữ trạng thái "Đã thanh toán" để phí No-Show được tính vào thực thu.</div>
+                                    </td>
+                                    <td class="text-nowrap">{{ number_format($nsRefund) }} VNĐ</td>
+                                </tr>
+                                @elseif($booking->payment_status === 'unpaid')
+                                <tr class="table-warning font-weight-bold">
+                                    <td>
+                                        Cần thu phí No-Show qua tiền cọc / thẻ bảo lãnh:
+                                        <div class="font-weight-normal text-muted small mt-1">Sau khi thu, cập nhật trạng thái thanh toán sang "Đã thanh toán".</div>
+                                    </td>
+                                    <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
+                                </tr>
+                                @endif
+                                @endif
                                 @if($booking->discount_amount > 0)
                                 <tr class="text-danger font-weight-bold">
                                     <td>Mã giảm giá ({{ $booking->coupon_code }}):</td>
@@ -306,6 +347,10 @@
                 @php
 
                     $allowedNext = \App\Models\Frontend\BookingModel::ALLOWED_TRANSITIONS[$booking->status] ?? [];
+                    // Chỉ cho phép ghi nhận No-Show sau giờ chốt (qua nửa đêm ngày khách phải có mặt)
+                    if (!$booking->canBeMarkedNoShow()) {
+                        $allowedNext = array_values(array_diff($allowedNext, ['no_show']));
+                    }
 
                 @endphp
 
@@ -418,11 +463,102 @@
 
                     </div>
 
+                    @if($booking->status === 'no_show')
+                        {{-- Lễ tân cập nhật thủ công trạng thái thanh toán sau khi hoàn tiền / thu phí No-Show (giữ nguyên status) --}}
+                        <form action="{{ route('admin.booking.status', $booking->id) }}" method="POST" class="mt-3">
+                            @csrf
+                            <input type="hidden" name="status" value="no_show">
+                            <div class="form-group mb-2">
+                                <label class="font-weight-bold text-gray-700">Cập nhật trạng thái thanh toán (đối soát phí No-Show)</label>
+                                <select name="payment_status" class="form-control">
+                                    @foreach(\App\Models\Frontend\BookingModel::PAYMENT_LABELS as $pKey => $pLabel)
+                                        <option value="{{ $pKey }}" {{ $booking->payment_status === $pKey ? 'selected' : '' }}>{{ $pLabel }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">"Đã thanh toán" = khách sạn đã giữ/thu được phí No-Show (tính vào thực thu).</small>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm btn-block font-weight-bold">
+                                <i class="fas fa-save mr-1"></i> Lưu Trạng Thái Thanh Toán
+                            </button>
+                        </form>
+                    @endif
+
                 @endif
 
             </div>
 
         </div>
+
+        <!-- Check-in muộn (Late Arrival): xác nhận / từ chối, đơn giữ nguyên status -->
+        @if(in_array($booking->status, ['pending', 'confirmed'], true))
+            @php
+                $laStatus = $booking->late_arrival_status;
+                $laMinDate = \Carbon\Carbon::parse($booking->check_in_date)->format('Y-m-d');
+                $laMaxDate = \Carbon\Carbon::parse($booking->check_out_date)->subDay()->format('Y-m-d');
+                $laValue = $booking->expected_arrival_date
+                    ? \Carbon\Carbon::parse($booking->expected_arrival_date)->format('Y-m-d')
+                    : $laMinDate;
+            @endphp
+            <div class="card mb-4 {{ $laStatus === 'requested' ? 'border-left-warning' : 'border-left-info' }}">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-user-clock mr-1"></i> Check-in Muộn</h6>
+                    @if($laStatus)
+                        <span class="badge badge-{{ $laStatus === 'confirmed' ? 'success' : ($laStatus === 'rejected' ? 'danger' : 'warning') }} px-2 py-1">{{ $booking->late_arrival_label }}</span>
+                    @endif
+                </div>
+                <div class="card-body">
+                    @if($laStatus === 'requested')
+                        <div class="alert alert-warning small">
+                            Khách yêu cầu check-in muộn, dự kiến đến <strong>{{ \Carbon\Carbon::parse($booking->expected_arrival_date)->format('d/m/Y') }}</strong>
+                            (gửi lúc {{ \Carbon\Carbon::parse($booking->late_arrival_requested_at)->format('d/m/Y H:i') }}).
+                            @if(!empty($booking->late_arrival_note))
+                                <div class="mt-1"><em>Ghi chú: {{ $booking->late_arrival_note }}</em></div>
+                            @endif
+                            <div class="mt-1">Job No-Show tự động sẽ bỏ qua đơn này cho tới khi được xử lý.</div>
+                        </div>
+                    @elseif($laStatus === 'confirmed')
+                        <p class="small mb-3">
+                            Đã xác nhận giữ phòng đến <strong>{{ \Carbon\Carbon::parse($booking->expected_arrival_date)->format('d/m/Y') }}</strong>
+                            @if($booking->late_arrival_confirmed_at)
+                                (lúc {{ \Carbon\Carbon::parse($booking->late_arrival_confirmed_at)->format('d/m/Y H:i') }})
+                            @endif.
+                            @if($booking->held_nights > 0)
+                                <br>Đêm giữ phòng: <strong>{{ $booking->held_nights }} đêm</strong>, đã tính trong tổng tiền.
+                            @endif
+                            <br>Nếu khách không đến, sau ngày này hệ thống ghi nhận No-Show với phí <strong>{{ $booking->no_show_charge_nights }} đêm</strong>
+                            (~{{ number_format($booking->nightly_rate * $booking->no_show_charge_nights) }} VNĐ).
+                        </p>
+                    @else
+                        <p class="small text-muted mb-3">Dùng khi khách báo đến muộn qua điện thoại / email. Đơn giữ nguyên ngày nhận - trả phòng và tổng tiền.</p>
+                    @endif
+
+                    <form action="{{ route('admin.booking.late_arrival', $booking->id) }}" method="POST">
+                        @csrf
+                        <div class="form-group">
+                            <label class="font-weight-bold text-gray-700">Ngày khách dự kiến đến</label>
+                            <input type="date" name="expected_arrival_date" class="form-control"
+                                   value="{{ $laValue }}" min="{{ $laMinDate }}" max="{{ $laMaxDate }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="font-weight-bold text-gray-700">Ghi chú / Lý do</label>
+                            <input type="text" name="late_arrival_admin_note" class="form-control" maxlength="500"
+                                   placeholder="Ví dụ: Khách báo chuyến bay hoãn, đến khoảng 22:00">
+                        </div>
+                        <div class="d-flex" style="gap: 0.5rem;">
+                            <button type="submit" name="decision" value="approve" class="btn btn-success btn-sm font-weight-bold flex-fill">
+                                <i class="fas fa-check mr-1"></i>{{ $laStatus === 'confirmed' ? 'Cập Nhật Ngày Đến' : 'Xác Nhận Check-in Muộn' }}
+                            </button>
+                            @if($laStatus === 'requested')
+                                <button type="submit" name="decision" value="reject" class="btn btn-outline-danger btn-sm font-weight-bold flex-fill"
+                                        onclick="return confirm('Từ chối yêu cầu check-in muộn của khách?');">
+                                    <i class="fas fa-times mr-1"></i>Từ Chối
+                                </button>
+                            @endif
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
 
         <!-- Nhật ký lịch sử chuyển trạng thái -->
 

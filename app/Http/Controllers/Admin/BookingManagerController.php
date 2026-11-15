@@ -366,6 +366,7 @@ class BookingManagerController extends Controller
     {
         $booking = BookingModel::findOrFail($id);
         $newStatus = $request->input('status');
+        $originalStatus = $booking->status;
         $note = $request->input('admin_note', '');
 
         // Trích xuất và cấu trúc hóa thông tin gán số phòng & phụ thu Minibar (không thêm table)
@@ -386,6 +387,12 @@ class BookingManagerController extends Controller
             $note = trim(($note ? $note . "\n" : '') . $appendStr);
         }
 
+        // Form luôn gửi kèm trạng thái thanh toán (chọn sẵn giá trị hiện tại). Chỉ coi là lựa chọn của quản trị viên
+        // khi giá trị thực sự thay đổi; nếu không, để BookingService tự xử lý (hoàn tiền khi hủy, tất toán khi trả phòng...).
+        $explicitPaymentStatus = ($request->filled('payment_status') && $request->input('payment_status') !== $booking->payment_status)
+            ? $request->input('payment_status')
+            : null;
+
         try {
             $this->bookingService->transitionStatus(
                 $booking,
@@ -393,7 +400,7 @@ class BookingManagerController extends Controller
                 $note,
                 'admin',
                 Auth::guard('admin')->id(),
-                $request->filled('payment_status') ? $request->input('payment_status') : null
+                $explicitPaymentStatus
             );
         } catch (\Illuminate\Validation\ValidationException $ve) {
             $firstErr = collect($ve->errors())->flatten()->first() ?: 'Không thể chuyển trạng thái đơn.';
@@ -402,13 +409,30 @@ class BookingManagerController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        if ($request->filled('payment_status')) {
+        $statusUnchanged = $newStatus === $originalStatus;
+
+        if ($explicitPaymentStatus !== null) {
             $booking = $booking->fresh();
-            $booking->payment_status = $request->input('payment_status');
+            $oldPaymentLabel = $booking->payment_status_label;
+            $booking->payment_status = $explicitPaymentStatus;
             if ($booking->payment_status === BookingModel::PAYMENT_PAID && !$booking->paid_at) {
                 $booking->paid_at = now();
             }
             $booking->save();
+
+            \App\Models\Frontend\BookingStatusHistoryModel::create([
+                'booking_id' => $booking->id,
+                'from_status' => $booking->status,
+                'to_status' => $booking->status,
+                'changed_by_type' => 'admin',
+                'changed_by_id' => Auth::guard('admin')->id(),
+                'note' => 'Cập nhật trạng thái thanh toán: "' . $oldPaymentLabel . '" → "' . $booking->payment_status_label . '"',
+            ]);
+        }
+
+        if ($statusUnchanged) {
+            return redirect()->back()
+                ->with('success', 'Đã cập nhật đơn #' . $booking->booking_code . ($explicitPaymentStatus !== null ? ' (trạng thái thanh toán: "' . $booking->payment_status_label . '").' : '.'));
         }
 
         return redirect()->back()
@@ -464,5 +488,41 @@ class BookingManagerController extends Controller
         }
 
         return redirect()->back()->with('success', 'Đã đổi sang phòng mới thành công cho đơn #' . $booking->booking_code . '!');
+    }
+
+    /**
+     * Xác nhận / từ chối yêu cầu Check-in muộn (hoặc xác nhận trực tiếp khi khách báo qua điện thoại).
+     */
+    public function reviewLateArrival(Request $request, $id)
+    {
+        $booking = BookingModel::findOrFail($id);
+        $request->validate([
+            'decision' => 'required|in:approve,reject',
+            'expected_arrival_date' => 'required_if:decision,approve|nullable|date',
+            'late_arrival_admin_note' => 'nullable|string|max:500',
+        ], [
+            'expected_arrival_date.required_if' => 'Vui lòng chọn ngày khách dự kiến đến.',
+        ]);
+
+        $approve = $request->input('decision') === 'approve';
+
+        try {
+            $currentAdmin = Auth::guard('admin')->user();
+            $this->bookingService->reviewLateArrival(
+                $booking,
+                $approve,
+                $request->input('expected_arrival_date'),
+                $request->input('late_arrival_admin_note'),
+                $currentAdmin ? (int)$currentAdmin->id : null,
+                $currentAdmin ? ($currentAdmin->name ?: $currentAdmin->user_name) : 'Quản trị viên'
+            );
+        } catch (\Illuminate\Validation\ValidationException $ve) {
+            $firstErr = collect($ve->errors())->flatten()->first() ?: 'Không thể xử lý yêu cầu check-in muộn.';
+            return redirect()->back()->with('error', $firstErr);
+        }
+
+        return redirect()->back()->with('success', $approve
+            ? 'Đã xác nhận check-in muộn cho đơn #' . $booking->booking_code . '.'
+            : 'Đã từ chối yêu cầu check-in muộn của đơn #' . $booking->booking_code . '.');
     }
 }

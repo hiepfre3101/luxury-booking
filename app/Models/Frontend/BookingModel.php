@@ -43,6 +43,20 @@ class BookingModel extends Model
     const PAYMENT_STATUS_LABELS = self::PAYMENT_LABELS;
 
     /**
+     * Trạng thái yêu cầu Check-in muộn (Late Arrival). Không phải trạng thái đơn:
+     * đơn vẫn giữ status hiện tại (pending/confirmed), cờ này chỉ đánh dấu thêm.
+     */
+    const LATE_ARRIVAL_REQUESTED = 'requested';
+    const LATE_ARRIVAL_CONFIRMED = 'confirmed';
+    const LATE_ARRIVAL_REJECTED = 'rejected';
+
+    const LATE_ARRIVAL_LABELS = [
+        'requested' => 'Chờ khách sạn xác nhận',
+        'confirmed' => 'Đã xác nhận',
+        'rejected'  => 'Bị từ chối',
+    ];
+
+    /**
      * Các trạng thái đặt phòng đang có hiệu lực giữ phòng
      */
     const ACTIVE_STATUSES = ['pending', 'confirmed', 'checked_in'];
@@ -101,6 +115,13 @@ class BookingModel extends Model
         'payment_status',
         'payment_reference',
         'transaction_ref',
+        'late_arrival_status',
+        'expected_arrival_date',
+        'late_arrival_note',
+        'late_arrival_requested_at',
+        'late_arrival_confirmed_at',
+        'late_arrival_confirmed_by',
+        'no_show_fee',
     ];
 
     public static function generateBookingCode(): string
@@ -318,6 +339,105 @@ class BookingModel extends Model
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * Đơn có yêu cầu Check-in muộn đã được khách sạn xác nhận hay chưa.
+     */
+    public function hasConfirmedLateArrival(): bool
+    {
+        return ($this->late_arrival_status ?? null) === self::LATE_ARRIVAL_CONFIRMED
+            && !empty($this->expected_arrival_date);
+    }
+
+    /**
+     * Số đêm giữ phòng (khách chưa đến nhưng khách sạn vẫn giữ phòng & tính 100% giá):
+     * từ ngày nhận phòng đến trước ngày dự kiến đến đã được xác nhận.
+     */
+    public function getHeldNightsAttribute(): int
+    {
+        if (!$this->hasConfirmedLateArrival() || empty($this->check_in_date)) {
+            return 0;
+        }
+        $checkIn = Carbon::parse($this->check_in_date)->startOfDay();
+        $arrival = Carbon::parse($this->expected_arrival_date)->startOfDay();
+        if ($arrival->lte($checkIn)) {
+            return 0;
+        }
+        return min(max(0, (int)$this->total_nights - 1), $checkIn->diffInDays($arrival));
+    }
+
+    /**
+     * Giá trung bình 1 đêm của đơn (đã gồm số phòng và chiết khấu).
+     */
+    public function getNightlyRateAttribute(): float
+    {
+        return (float)$this->total_price / max(1, (int)$this->total_nights);
+    }
+
+    /**
+     * Ngày khách được kỳ vọng có mặt muộn nhất: ngày dự kiến đến (nếu đã xác nhận check-in muộn)
+     * hoặc ngày nhận phòng. Hết ngày này mà khách chưa đến thì mới được ghi nhận No-Show.
+     */
+    public function getArrivalDeadlineDateAttribute(): ?Carbon
+    {
+        if (empty($this->check_in_date)) {
+            return null;
+        }
+        $date = $this->hasConfirmedLateArrival() ? $this->expected_arrival_date : $this->check_in_date;
+        return Carbon::parse($date)->startOfDay();
+    }
+
+    /**
+     * Chỉ được ghi nhận No-Show sau giờ chốt (qua nửa đêm của ngày khách phải có mặt).
+     */
+    public function canBeMarkedNoShow(): bool
+    {
+        if (!in_array($this->booking_status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)) {
+            return false;
+        }
+        $deadline = $this->arrival_deadline_date;
+        return $deadline !== null && Carbon::today()->gt($deadline);
+    }
+
+    /**
+     * Số đêm bị tính phí khi No-Show: các đêm đã giữ phòng + đêm của ngày dự kiến đến
+     * (mặc định 1 đêm nếu không có check-in muộn), không vượt quá tổng số đêm.
+     */
+    public function getNoShowChargeNightsAttribute(): int
+    {
+        return min(max(1, (int)$this->total_nights), $this->held_nights + 1);
+    }
+
+    /**
+     * Khách có thể gửi yêu cầu Check-in muộn: đơn đang hoạt động, chưa được xác nhận check-in muộn
+     * và vẫn còn ít nhất 1 ngày hợp lệ (>= hôm nay và < ngày trả phòng).
+     */
+    public function canRequestLateArrival(): bool
+    {
+        if (!in_array($this->booking_status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)) {
+            return false;
+        }
+        if ($this->hasConfirmedLateArrival() || empty($this->check_out_date)) {
+            return false;
+        }
+        return Carbon::today()->lt(Carbon::parse($this->check_out_date)->startOfDay());
+    }
+
+    /**
+     * Khoảng ngày hợp lệ cho ngày dự kiến đến: [max(ngày nhận phòng, hôm nay), ngày trả phòng - 1].
+     */
+    public function getLateArrivalDateRangeAttribute(): array
+    {
+        $checkIn = Carbon::parse($this->check_in_date)->startOfDay();
+        $min = $checkIn->gt(Carbon::today()) ? $checkIn : Carbon::today();
+        $max = Carbon::parse($this->check_out_date)->startOfDay()->subDay();
+        return [$min, $max];
+    }
+
+    public function getLateArrivalLabelAttribute(): string
+    {
+        return self::LATE_ARRIVAL_LABELS[$this->late_arrival_status ?? ''] ?? '';
     }
 
     public function canBeCancelledByGuest()

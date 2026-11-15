@@ -334,8 +334,9 @@
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-3">Khách sạn sẽ tiếp nhận yêu cầu và hỗ trợ chu đáo trước giờ Quý khách nhận phòng (ví dụ: giờ đến trễ, cần phòng tầng cao, giường phụ...).</p>
+                @include('frontend.partials.late_arrival_fields', ['lateBooking' => $foundBooking])
                 <div class="mb-0">
-                    <label class="form-label fw-bold">Nội dung yêu cầu đặc biệt <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold">Nội dung yêu cầu đặc biệt</label>
                     <textarea name="note" rows="3" class="form-control" placeholder="Nhập ghi chú yêu cầu của Quý khách..." required></textarea>
                 </div>
             </div>

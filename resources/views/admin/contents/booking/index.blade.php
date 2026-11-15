@@ -159,7 +159,15 @@
                                     <div class="mt-1">
                                         <span class="badge badge-danger"><i class="fas fa-exclamation-triangle mr-1"></i>{{ $ciStr < $todayStr ? 'Quá hạn Check-in' : 'Khách đến hôm nay' }}</span>
                                     </div>
-                                @elseif($item->status === 'checked_in' && $coStr <= $todayStr)
+                                @endif
+                                @if(in_array($item->status, ['pending', 'confirmed'], true) && !empty($item->late_arrival_status))
+                                    <div class="mt-1">
+                                        <span class="badge badge-{{ $item->late_arrival_status === 'confirmed' ? 'info' : ($item->late_arrival_status === 'rejected' ? 'secondary' : 'warning text-dark') }}">
+                                            <i class="fas fa-user-clock mr-1"></i>Check-in muộn {{ \Carbon\Carbon::parse($item->expected_arrival_date)->format('d/m') }}: {{ $item->late_arrival_label }}
+                                        </span>
+                                    </div>
+                                @endif
+                                @if($item->status === 'checked_in' && $coStr <= $todayStr)
                                     <div class="mt-1">
                                         <span class="badge badge-warning text-dark"><i class="fas fa-bell mr-1"></i>{{ $coStr < $todayStr ? 'Quá hạn Check-out' : 'Trả phòng hôm nay' }}</span>
                                     </div>
@@ -193,7 +201,7 @@
                                             <i class="fas fa-door-open"></i>
                                         </button>
                                     </form>
-                                    @if($ciStr <= $todayStr)
+                                    @if($item->canBeMarkedNoShow())
                                         <form action="{{ route('admin.booking.status', $item->id) }}" method="POST" class="d-inline">
                                             @csrf
                                             <input type="hidden" name="status" value="no_show">

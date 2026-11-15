@@ -78,15 +78,28 @@ class AdminController extends Controller
             BookingModel::STATUS_CHECKED_IN,
             BookingModel::STATUS_CHECKED_OUT,
         ];
-        $recognizedRevenue = (float)(clone $bookingQuery)
+        // Doanh thu phòng (khách thực sự lưu trú) — dùng cho ADR / RevPAR
+        $roomRevenue = (float)(clone $bookingQuery)
             ->whereIn('status', $validRevenueStatuses)
             ->sum('total_price');
+
+        // Phí vắng mặt (No-Show) cũng là doanh thu ghi nhận; đơn No-Show 'paid' = khách sạn đã giữ tiền,
+        // đơn 'unpaid' = phí còn phải thu qua cọc / thẻ
+        $noShowRevenue = (float)(clone $bookingQuery)
+            ->where('status', BookingModel::STATUS_NO_SHOW)
+            ->sum('no_show_fee');
+        $noShowPaidRevenue = (float)(clone $bookingQuery)
+            ->where('status', BookingModel::STATUS_NO_SHOW)
+            ->where('payment_status', BookingModel::PAYMENT_PAID)
+            ->sum('no_show_fee');
+
+        $recognizedRevenue = $roomRevenue + $noShowRevenue;
 
         // Tách bạch Doanh thu Thực thu (Đã thanh toán - paid) và Công nợ Chờ thu tại quầy (unpaid)
         $actualPaidRevenue = (float)(clone $bookingQuery)
             ->whereIn('status', $validRevenueStatuses)
             ->where('payment_status', BookingModel::PAYMENT_PAID)
-            ->sum('total_price');
+            ->sum('total_price') + $noShowPaidRevenue;
 
         $pendingCollectionRevenue = max(0.0, $recognizedRevenue - $actualPaidRevenue);
 
@@ -100,7 +113,7 @@ class AdminController extends Controller
         $monthlyRows = BookingModel::select(
             DB::raw('MONTH(booking_date) as m'),
             DB::raw('COUNT(*) as booking_count'),
-            DB::raw("SUM(CASE WHEN status IN ('confirmed','checked_in','checked_out') THEN total_price ELSE 0 END) as revenue")
+            DB::raw("SUM(CASE WHEN status IN ('confirmed','checked_in','checked_out') THEN total_price WHEN status = 'no_show' THEN COALESCE(no_show_fee, 0) ELSE 0 END) as revenue")
         )
             ->when($request->filled('year'), function ($q) use ($year) {
                 $q->whereYear('booking_date', $year);
@@ -159,10 +172,12 @@ class AdminController extends Controller
         // OCC: Tỷ lệ lấp đầy phòng (%)
         $kpiOccupancyRate = $totalRooms > 0 ? round(($occupiedRooms / $totalRooms) * 100, 1) : 0.0;
         // ADR: Giá bán phòng bình quân mỗi lượt đặt hợp lệ (Average Daily Rate)
-        $validBookingsCount = max(1, $totalBookings - $cancelledBookings);
-        $kpiAdr = $validBookingsCount > 0 ? round($recognizedRevenue / $validBookingsCount) : 0;
+        $noShowBookings = (clone $bookingQuery)->where('status', BookingModel::STATUS_NO_SHOW)->count();
+        $validBookingsCount = max(1, $totalBookings - $cancelledBookings - $noShowBookings);
+        // ADR / RevPAR chỉ tính doanh thu phòng có khách lưu trú (không gồm phí No-Show) theo chuẩn ngành
+        $kpiAdr = $validBookingsCount > 0 ? round($roomRevenue / $validBookingsCount) : 0;
         // RevPAR: Doanh thu trên mỗi phòng sẵn có (Revenue Per Available Room)
-        $kpiRevPar = $totalRooms > 0 ? round($recognizedRevenue / $totalRooms) : 0;
+        $kpiRevPar = $totalRooms > 0 ? round($roomRevenue / $totalRooms) : 0;
 
         return view('admin.dashboard', compact(
             'year',
@@ -181,6 +196,7 @@ class AdminController extends Controller
             'checkedOutBookings',
             'cancelledBookings',
             'recognizedRevenue',
+            'noShowRevenue',
             'actualPaidRevenue',
             'pendingCollectionRevenue',
             'totalGuests',
@@ -231,7 +247,7 @@ class AdminController extends Controller
                     DB::raw("SUM(CASE WHEN status IN ('confirmed','checked_in','checked_out') THEN 1 ELSE 0 END) as valid_orders"),
                     DB::raw("SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled_orders"),
                     DB::raw('SUM(discount_amount) as total_discount'),
-                    DB::raw("SUM(CASE WHEN status IN ('confirmed','checked_in','checked_out') THEN total_price ELSE 0 END) as revenue")
+                    DB::raw("SUM(CASE WHEN status IN ('confirmed','checked_in','checked_out') THEN total_price WHEN status = 'no_show' THEN COALESCE(no_show_fee, 0) ELSE 0 END) as revenue")
                 )
                     ->when($dateFrom, function ($q) use ($dateFrom) {
                         $q->whereDate('booking_date', '>=', $dateFrom);
