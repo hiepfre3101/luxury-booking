@@ -386,6 +386,12 @@ class BookingManagerController extends Controller
             $note = trim(($note ? $note . "\n" : '') . $appendStr);
         }
 
+        // Form luôn gửi kèm trạng thái thanh toán (chọn sẵn giá trị hiện tại). Chỉ coi là lựa chọn của quản trị viên
+        // khi giá trị thực sự thay đổi; nếu không, để BookingService tự xử lý (hoàn tiền khi hủy, tất toán khi trả phòng...).
+        $explicitPaymentStatus = ($request->filled('payment_status') && $request->input('payment_status') !== $booking->payment_status)
+            ? $request->input('payment_status')
+            : null;
+
         try {
             $this->bookingService->transitionStatus(
                 $booking,
@@ -393,7 +399,7 @@ class BookingManagerController extends Controller
                 $note,
                 'admin',
                 Auth::guard('admin')->id(),
-                $request->filled('payment_status') ? $request->input('payment_status') : null
+                $explicitPaymentStatus
             );
         } catch (\Illuminate\Validation\ValidationException $ve) {
             $firstErr = collect($ve->errors())->flatten()->first() ?: 'Không thể chuyển trạng thái đơn.';
@@ -402,9 +408,9 @@ class BookingManagerController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        if ($request->filled('payment_status')) {
+        if ($explicitPaymentStatus !== null) {
             $booking = $booking->fresh();
-            $booking->payment_status = $request->input('payment_status');
+            $booking->payment_status = $explicitPaymentStatus;
             if ($booking->payment_status === BookingModel::PAYMENT_PAID && !$booking->paid_at) {
                 $booking->paid_at = now();
             }
