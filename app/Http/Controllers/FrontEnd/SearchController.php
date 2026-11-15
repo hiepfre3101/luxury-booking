@@ -226,6 +226,9 @@ class SearchController extends Controller
         $facilities = FacilityModel::orderBy('name')->get();
         $province_name = !empty($provinceId) ? ProvinceModel::find($provinceId) : null;
         $person_number = $personNumber;
+        // Giá trị hiển thị lại trên form (để trống nếu người dùng chưa lọc theo số khách)
+        $adultInput = $hasGuestSplit ? $adultNumber : ($request->filled('person_number') ? $personNumber : null);
+        $childrenInput = $hasGuestSplit ? $childrenNumber : null;
         $checkin = $check_in_date;
         $checkout = $check_out_date;
         $place = $keyword;
@@ -253,6 +256,8 @@ class SearchController extends Controller
             'nights',
             'person_number',
             'personNumber',
+            'adultInput',
+            'childrenInput',
             'minPrice',
             'maxPrice',
             'selectedFacilities',

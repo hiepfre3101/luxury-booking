@@ -146,10 +146,17 @@
                             </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Sức chứa tối thiểu (khách)</label>
-                            <input type="number" name="person_number" class="form-control tabular-nums"
-                                   value="{{ $personNumber ?? request('person_number') }}" min="1" max="20" placeholder="Ví dụ: 2">
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-bold" for="searchAdultNumber">Người lớn</label>
+                                <input type="number" name="adult_number" id="searchAdultNumber" class="form-control tabular-nums"
+                                       value="{{ $adultInput }}" min="1" max="20" step="1" placeholder="VD: 2">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-bold" for="searchChildrenNumber">Trẻ em</label>
+                                <input type="number" name="children_number" id="searchChildrenNumber" class="form-control tabular-nums"
+                                       value="{{ $childrenInput }}" min="0" max="10" step="1" placeholder="VD: 0">
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -231,9 +238,10 @@
                         $priceLabel = 'Giá: ' . number_format($minPrice ?: 0, 0, ',', '.') . 'đ - ' . ($maxPrice ? number_format($maxPrice, 0, ',', '.') . 'đ' : 'trở lên');
                         $activeChips[] = ['label' => $priceLabel, 'url' => route('search.index', $q)];
                     }
-                    if (!empty($personNumber) && (int)$personNumber > 1) {
+                    if (!empty($adultInput) || !empty($childrenInput)) {
                         $q = $baseQuery; unset($q['person_number'], $q['adult_number'], $q['children_number'], $q['page']);
-                        $activeChips[] = ['label' => 'Sức chứa ≥ ' . $personNumber . ' khách', 'url' => route('search.index', $q)];
+                        $guestLabel = 'Khách: ' . (int)$adultInput . ' người lớn' . (!empty($childrenInput) ? ', ' . (int)$childrenInput . ' trẻ em' : '');
+                        $activeChips[] = ['label' => $guestLabel, 'url' => route('search.index', $q)];
                     }
                     if (!empty($onlyAvailable)) {
                         $q = $baseQuery; unset($q['only_available'], $q['page']);
@@ -290,6 +298,16 @@
                     </div>
                 @endif
 
+                @php
+                    // Khoảng ngày khách đã chọn — số phòng trống bên dưới được tính theo đúng khoảng [checkin, checkout) này
+                    $rangeLabel = date('d/m', strtotime($checkin)) . ' – ' . date('d/m', strtotime($checkout));
+                    $stayQuery = array_filter([
+                        'checkin' => $checkin,
+                        'checkout' => $checkout,
+                        'adult_number' => $adultInput,
+                        'children_number' => $childrenInput,
+                    ], function ($v) { return $v !== null && $v !== ''; });
+                @endphp
                 @if(isset($rooms) && count($rooms) > 0)
                     <div class="row g-4" id="searchRoomsGridContainer">
                         @foreach($rooms as $idx => $room)
@@ -303,7 +321,7 @@
                                 <div class="room-item rounded overflow-hidden h-100 d-flex flex-column justify-content-between bg-white">
                                     <div>
                                         <div class="position-relative" style="height: 235px; overflow: hidden;">
-                                            <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}">
+                                            <a href="{{ route('room.detail', array_merge(['id' => $room->id], $stayQuery)) }}">
                                                 <img class="w-100 h-100" src="{{ $roomImg }}" alt="{{ $room->name }}" style="object-fit: cover;">
                                             </a>
                                             <span class="room-badge-price tabular-nums">
@@ -313,12 +331,12 @@
                                                 {{ number_format($room->final_price ?? $room->price, 0, ',', '.') }} VNĐ / đêm
                                             </span>
                                             @if($isBookable)
-                                                <span class="room-badge-avail badge-avail-ok tabular-nums">
-                                                    Còn {{ $availQty }}/{{ $room->quantity }} phòng
+                                                <span class="room-badge-avail badge-avail-ok tabular-nums" title="{{ $room->availability_message }}">
+                                                    Còn {{ $availQty }}/{{ $room->quantity }} phòng trống ({{ $rangeLabel }})
                                                 </span>
                                             @else
-                                                <span class="room-badge-avail badge-avail-out">
-                                                    Hết phòng
+                                                <span class="room-badge-avail badge-avail-out tabular-nums" title="{{ $room->availability_message }}">
+                                                    Hết phòng ({{ $rangeLabel }})
                                                 </span>
                                             @endif
                                         </div>
@@ -330,7 +348,7 @@
                                             </div>
                                             <div class="d-flex justify-content-between align-items-start mb-3">
                                                 <h3 class="h5 mb-0">
-                                                    <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="text-dark">
+                                                    <a href="{{ route('room.detail', array_merge(['id' => $room->id], $stayQuery)) }}" class="text-dark">
                                                         {{ $room->name }}
                                                     </a>
                                                 </h3>
@@ -380,17 +398,17 @@
                                                     data-total="{{ number_format(($room->final_price ?? $room->price) * ($nights ?? 1), 0, ',', '.') }} VNĐ"
                                                     data-area="{{ $room->area ?? 30 }} m²"
                                                     data-capacity="{{ $room->number_people }} NL + {{ $room->max_children ?? 1 }} TE"
-                                                    data-avail="{{ $isBookable ? ('Còn ' . $availQty . ' phòng') : 'Hết phòng' }}"
-                                                    data-url="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}">
+                                                    data-avail="{{ $isBookable ? ('Còn ' . $availQty . ' phòng trống (' . $rangeLabel . ')') : ('Hết phòng (' . $rangeLabel . ')') }}"
+                                                    data-url="{{ route('room.booking', array_merge(['id' => $room->id], $stayQuery)) }}">
                                                 <i class="fa fa-balance-scale"></i> So sánh
                                             </button>
                                             <a class="btn btn-sm btn-primary py-2 px-3 flex-grow-1"
-                                               href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}">
+                                               href="{{ route('room.detail', array_merge(['id' => $room->id], $stayQuery)) }}">
                                                 Xem Chi Tiết
                                             </a>
                                             @if($isBookable)
                                                 <a class="btn btn-sm btn-dark py-2 px-3 flex-grow-1"
-                                                   href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}">
+                                                   href="{{ route('room.booking', array_merge(['id' => $room->id], $stayQuery)) }}">
                                                     Đặt Ngay
                                                 </a>
                                             @endif
@@ -433,12 +451,16 @@
                                             <div class="p-3">
                                                 <h4 class="h6 mb-1">{{ $sRoom->name }}</h4>
                                                 <p class="small text-muted mb-2"><i class="fa fa-hotel text-primary me-1"></i>{{ optional($sRoom->hotel)->name ?? 'Hotelier Resort' }}</p>
-                                                <span class="badge bg-success text-white tabular-nums">Còn {{ $sAvail }} phòng</span>
+                                                @if($sAvail > 0)
+                                                    <span class="badge bg-success text-white tabular-nums">Còn {{ $sAvail }} phòng trống ({{ $rangeLabel }})</span>
+                                                @else
+                                                    <span class="badge bg-secondary text-white tabular-nums">Hết phòng ({{ $rangeLabel }})</span>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="p-3 pt-0 d-flex justify-content-between">
-                                            <a href="{{ route('room.detail', ['id' => $sRoom->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="btn btn-sm btn-primary">Chi Tiết</a>
-                                            <a href="{{ route('room.booking', ['id' => $sRoom->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="btn btn-sm btn-dark">Đặt Ngay</a>
+                                            <a href="{{ route('room.detail', array_merge(['id' => $sRoom->id], $stayQuery)) }}" class="btn btn-sm btn-primary">Chi Tiết</a>
+                                            <a href="{{ route('room.booking', array_merge(['id' => $sRoom->id], $stayQuery)) }}" class="btn btn-sm btn-dark">Đặt Ngay</a>
                                         </div>
                                     </div>
                                 </div>
