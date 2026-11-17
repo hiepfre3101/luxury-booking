@@ -596,8 +596,13 @@
                     var proceedBtn = document.getElementById('btnProceedToBooking');
                     if (proceedBtn) {
                         if (data.available_qty !== undefined && parseInt(quantityEl.value, 10) > parseInt(data.available_qty, 10)) {
+                    // Cập nhật giới hạn số phòng theo khoảng ngày vừa chọn (không giữ max của ngày lúc tải trang)
+                    if (data.available_qty !== undefined) {
+                        quantityEl.max = Math.max(1, parseInt(data.available_qty, 10) || 0);
+                    }
                             proceedBtn.disabled = true;
                             proceedBtn.className = 'btn btn-secondary w-100 py-3 mb-3';
+                            proceedBtn.type = 'button';
                             proceedBtn.textContent = data.available_qty > 0 ? ('Chỉ còn ' + data.available_qty + ' phòng trống') : 'Hết phòng trong ngày đã chọn';
 
                             if (altBoxEl && altListEl && data.alternative_rooms && data.alternative_rooms.length > 0) {
@@ -614,6 +619,8 @@
                         } else {
                             proceedBtn.disabled = false;
                             proceedBtn.className = 'btn btn-primary w-100 py-3 mb-3';
+                            // Nút được render type="button" nếu ngày lúc tải trang hết phòng -> phải đổi lại thành submit
+                            proceedBtn.type = 'submit';
                             proceedBtn.innerHTML = 'Tiến Hành Đặt Phòng Này<i class="fa fa-arrow-right ms-2"></i>';
                             if (altBoxEl) {
                                 altBoxEl.classList.add('d-none');
