@@ -456,8 +456,13 @@
                     var altBoxEl = document.getElementById('smartAlternativeBox');
                     var altListEl = document.getElementById('smartAlternativeList');
                     var submitBtn = document.getElementById('btnSubmitBooking');
+                    // Cập nhật giới hạn số phòng theo khoảng ngày vừa chọn (không giữ max của ngày lúc tải trang)
+                    if (data.available_qty !== undefined) {
+                        quantityEl.max = Math.max(1, parseInt(data.available_qty, 10) || 0);
+                    }
                     if (submitBtn) {
                         if (data.available_qty !== undefined && parseInt(quantityEl.value, 10) > parseInt(data.available_qty, 10)) {
+                            submitBtn.type = 'button';
                             submitBtn.disabled = true;
                             submitBtn.className = 'btn btn-secondary w-100 py-3';
                             submitBtn.textContent = data.available_qty > 0 ? ('Chỉ còn ' + data.available_qty + ' phòng trống') : 'Hết phòng trong khoảng ngày chọn';
@@ -475,6 +480,8 @@
                                 altListEl.innerHTML = html;
                             }
                         } else {
+                            // Nút được render type="button" nếu ngày lúc tải trang hết phòng -> phải đổi lại thành submit
+                            submitBtn.type = 'submit';
                             submitBtn.disabled = false;
                             submitBtn.className = 'btn btn-primary w-100 py-3';
                             submitBtn.innerHTML = '<i class="fa fa-check-circle me-2"></i>Xác Nhận Đặt Phòng Ngay';

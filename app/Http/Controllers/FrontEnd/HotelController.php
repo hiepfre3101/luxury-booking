@@ -43,6 +43,11 @@ class HotelController extends Controller
         $checkIn = $request->input('check_in_date', $request->input('checkin', Carbon::tomorrow()->format('Y-m-d')));
         $checkOut = $request->input('check_out_date', $request->input('checkout', Carbon::tomorrow()->addDay()->format('Y-m-d')));
         $personNumber = max(1, (int)$request->input('person_number', 2));
+        // Giữ lại số khách người dùng đã nhập ở trang tìm kiếm để truyền tiếp sang trang chi tiết / đặt phòng
+        $guestQuery = array_filter([
+            'adult_number' => $request->input('adult_number', $request->input('adults')),
+            'children_number' => $request->input('children_number', $request->input('children')),
+        ], function ($v) { return $v !== null && $v !== ''; });
 
         try {
             $checkInDate = Carbon::parse($checkIn)->startOfDay();
@@ -102,7 +107,8 @@ class HotelController extends Controller
             'checkout',
             'nights',
             'person_number',
-            'province_name'
+            'province_name',
+            'guestQuery'
         ));
     }
 
@@ -135,8 +141,9 @@ class HotelController extends Controller
         $rawCheckIn = $request->input('check_in_date', $request->input('checkin', Carbon::tomorrow()->format('Y-m-d')));
         $rawCheckOut = $request->input('check_out_date', $request->input('checkout', Carbon::tomorrow()->addDays(2)->format('Y-m-d')));
         $roomNumber = max(1, (int)$request->input('room_number', $request->input('quantity', 1)));
-        $adultNumber = max(1, (int)$request->input('adult_number', min(2, $room->max_guests)));
-        $childrenNumber = max(0, (int)$request->input('children_number', 0));
+        $adultNumber = max(1, (int)$request->input('adult_number', $request->input('adults', min(2, $room->max_guests))));
+        $childrenNumber = max(0, (int)$request->input('children_number', $request->input('children', 0)));
+        $guestQuery = ['adult_number' => $adultNumber, 'children_number' => $childrenNumber];
         $couponCode = $request->input('coupon_code');
 
         try {
@@ -200,6 +207,7 @@ class HotelController extends Controller
             'roomNumber',
             'adultNumber',
             'childrenNumber',
+            'guestQuery',
             'couponCode',
             'availability',
             'pricing',
@@ -318,6 +326,8 @@ class HotelController extends Controller
         $checkin = $check_in_date;
         $checkout = $check_out_date;
         $person_number = $input['person_number'] ?? 2;
+        $adultNumber = max(1, (int)($input['adult_number'] ?? ($input['adults'] ?? $person_number)));
+        $childrenNumber = max(0, (int)($input['children_number'] ?? ($input['children'] ?? 0)));
 
         try {
             $nights = max(1, Carbon::parse($check_in_date)->startOfDay()->diffInDays(Carbon::parse($check_out_date)->startOfDay()));
@@ -371,7 +381,9 @@ class HotelController extends Controller
             'bestCoupon',
             'total_price',
             'number_room',
-            'quantity'
+            'quantity',
+            'adultNumber',
+            'childrenNumber'
         ));
     }
 }

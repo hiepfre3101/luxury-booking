@@ -92,7 +92,9 @@ class BookingModel extends Model
         'room_number',
         'number_room',
         'adults',
+        'adult_number',
         'children',
+        'children_number',
         'guests_count',
         'nights',
         'total_nights',
@@ -129,8 +131,13 @@ class BookingModel extends Model
         return 'BK-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -5));
     }
 
-    protected static function booted()
+    /**
+     * Laravel 6 không gọi static booted() (chỉ có từ Laravel 7), nên phải đăng ký sự kiện trong boot().
+     */
+    protected static function boot()
     {
+        parent::boot();
+
         static::saving(function (BookingModel $model) {
             // Đồng bộ cột trạng thái (status / booking_status)
             $st = $model->attributes['status'] ?? ($model->attributes['booking_status'] ?? 'pending');
