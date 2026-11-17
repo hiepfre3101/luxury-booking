@@ -53,7 +53,7 @@
                     {{ number_format($displayUnitPrice, 0, ',', '.') }} VNĐ / đêm
                 </span>
             </div>
-            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}"
+            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}"
                class="btn btn-primary py-2 px-4">
                 Đặt Phòng Này Ngay<i class="fa fa-arrow-right ms-2"></i>
             </a>
@@ -70,7 +70,7 @@
                 <span>Xem Chi Tiết &amp; Lịch Trống</span>
             </div>
             <i class="fa fa-chevron-right text-muted d-none d-md-inline"></i>
-            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="booking-step-item text-decoration-none">
+            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}" class="booking-step-item text-decoration-none">
                 <span class="step-num">2</span>
                 <span>Điền Thông Tin &amp; Mã Ưu Đãi</span>
             </a>
@@ -314,6 +314,8 @@
                     <div class="p-4">
                         <form action="{{ route('room.booking', $room->id) }}" method="GET" id="quickCheckRoomForm">
                             <input type="hidden" id="qf_room_id" value="{{ $room->id }}">
+                            <input type="hidden" name="adult_number" value="{{ $adultNumber ?? 2 }}">
+                            <input type="hidden" name="children_number" value="{{ $childrenNumber ?? 0 }}">
 
                             <div class="mb-3">
                                 <label class="form-label fw-bold" for="qf_checkin">Ngày nhận phòng</label>
@@ -436,7 +438,7 @@
                                 </div>
                                 <div class="p-4 pt-2 d-flex justify-content-between">
                                     <a href="{{ route('room.detail', $relRoom->id) }}" class="btn btn-sm btn-primary py-2 px-3">Xem Chi Tiết</a>
-                                    <a href="{{ route('room.booking', ['id' => $relRoom->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="btn btn-sm btn-dark py-2 px-3">Đặt Ngay</a>
+                                    <a href="{{ route('room.booking', ['id' => $relRoom->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}" class="btn btn-sm btn-dark py-2 px-3">Đặt Ngay</a>
                                 </div>
                             </div>
                         </div>
@@ -594,15 +596,15 @@
                     var altBoxEl = document.getElementById('qfAlternativeBox');
                     var altListEl = document.getElementById('qfAlternativeList');
                     var proceedBtn = document.getElementById('btnProceedToBooking');
-                    if (proceedBtn) {
-                        if (data.available_qty !== undefined && parseInt(quantityEl.value, 10) > parseInt(data.available_qty, 10)) {
                     // Cập nhật giới hạn số phòng theo khoảng ngày vừa chọn (không giữ max của ngày lúc tải trang)
                     if (data.available_qty !== undefined) {
                         quantityEl.max = Math.max(1, parseInt(data.available_qty, 10) || 0);
                     }
+                    if (proceedBtn) {
+                        if (data.available_qty !== undefined && parseInt(quantityEl.value, 10) > parseInt(data.available_qty, 10)) {
+                            proceedBtn.type = 'button';
                             proceedBtn.disabled = true;
                             proceedBtn.className = 'btn btn-secondary w-100 py-3 mb-3';
-                            proceedBtn.type = 'button';
                             proceedBtn.textContent = data.available_qty > 0 ? ('Chỉ còn ' + data.available_qty + ' phòng trống') : 'Hết phòng trong ngày đã chọn';
 
                             if (altBoxEl && altListEl && data.alternative_rooms && data.alternative_rooms.length > 0) {
@@ -617,10 +619,10 @@
                                 altListEl.innerHTML = html;
                             }
                         } else {
-                            proceedBtn.disabled = false;
-                            proceedBtn.className = 'btn btn-primary w-100 py-3 mb-3';
                             // Nút được render type="button" nếu ngày lúc tải trang hết phòng -> phải đổi lại thành submit
                             proceedBtn.type = 'submit';
+                            proceedBtn.disabled = false;
+                            proceedBtn.className = 'btn btn-primary w-100 py-3 mb-3';
                             proceedBtn.innerHTML = 'Tiến Hành Đặt Phòng Này<i class="fa fa-arrow-right ms-2"></i>';
                             if (altBoxEl) {
                                 altBoxEl.classList.add('d-none');

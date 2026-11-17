@@ -217,15 +217,29 @@ class BookingController extends Controller
                 }
                 $remainingDiscount = $totalOrderDiscount;
 
+                // Tổng số khách người dùng nhập cho cả đơn; với đơn nhiều phòng sẽ được chia lần lượt cho từng hạng phòng
+                $rawAdults = max(1, (int)$request->input('adult_number', $request->input('adults', $request->input('person_number', 2))));
+                $rawChildren = max(0, (int)$request->input('children_number', $request->input('children', 0)));
+                $adultsLeft = $rawAdults;
+                $childrenLeft = $rawChildren;
+                $lineCount = count($roomIds);
+
                 foreach (array_values($roomIds) as $index => $roomId) {
                     $qty = max(1, (int)($roomNumbers[$index] ?? 1));
                     $rmObj = $loadedRooms[$index] ?? null;
-                    $rawAdults = max(1, (int)$request->input('adult_number', $request->input('adults', $request->input('person_number', 2))));
-                    $rawChildren = max(0, (int)$request->input('children_number', $request->input('children', 0)));
 
                     if ($isMultiRoom && $rmObj) {
-                        $lineAdults = min($rawAdults, max(1, (int)$rmObj->max_guests * $qty));
-                        $lineChildren = min($rawChildren, max(0, (int)($rmObj->max_children ?? 2) * $qty));
+                        $isLastLine = $index === $lineCount - 1;
+                        // Mỗi dòng giữ lại ít nhất 1 người lớn cho các dòng phía sau
+                        $reserveForRest = $lineCount - $index - 1;
+                        $adultCap = max(1, (int)$rmObj->max_guests * $qty);
+                        $childCap = max(0, (int)($rmObj->max_children ?? 2) * $qty);
+                        $lineAdults = $isLastLine
+                            ? max(1, $adultsLeft)
+                            : max(1, min($adultCap, $adultsLeft - $reserveForRest));
+                        $lineChildren = $isLastLine ? $childrenLeft : min($childCap, $childrenLeft);
+                        $adultsLeft = max(0, $adultsLeft - $lineAdults);
+                        $childrenLeft = max(0, $childrenLeft - $lineChildren);
                     } else {
                         $lineAdults = $rawAdults;
                         $lineChildren = $rawChildren;

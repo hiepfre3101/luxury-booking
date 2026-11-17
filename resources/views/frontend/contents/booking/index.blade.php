@@ -160,6 +160,19 @@
                             </select>
                         </div>
 
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-bold" for="mf_adults">Tổng số người lớn <span class="text-danger">*</span></label>
+                                <input type="number" name="adult_number" id="mf_adults" class="form-control tabular-nums"
+                                       value="{{ old('adult_number', $adultNumber ?? 2) }}" min="1" max="100" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-bold" for="mf_children">Tổng số trẻ em</label>
+                                <input type="number" name="children_number" id="mf_children" class="form-control tabular-nums"
+                                       value="{{ old('children_number', $childrenNumber ?? 0) }}" min="0" max="100">
+                            </div>
+                        </div>
+
                         <div class="mb-0">
                             <label class="form-label fw-bold">Ghi chú yêu cầu đặc biệt</label>
                             <div class="d-flex flex-wrap gap-2 mb-2">

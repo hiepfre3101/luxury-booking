@@ -95,6 +95,9 @@
             <input type="hidden" name="checkin" value="{{ $checkin }}">
             <input type="hidden" name="checkout" value="{{ $checkout }}">
             <input type="hidden" id="hotelStayNights" value="{{ $nights ?? 1 }}">
+            @foreach(($guestQuery ?? []) as $gKey => $gVal)
+                <input type="hidden" name="{{ $gKey }}" value="{{ $gVal }}">
+            @endforeach
 
             <div class="row g-4">
                 @foreach($rooms as $idx => $room)
@@ -108,7 +111,7 @@
                         <div class="room-item rounded overflow-hidden h-100 d-flex flex-column justify-content-between bg-white">
                             <div>
                                 <div class="position-relative" style="height: 230px; overflow: hidden;">
-                                    <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}">
+                                    <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}">
                                         <img src="{{ $rImg }}" alt="{{ $room->name }}" class="w-100 h-100" style="object-fit: cover;">
                                     </a>
                                     <span class="room-badge-price tabular-nums">
@@ -133,7 +136,7 @@
                                         <span class="text-muted tabular-nums">Mã: {{ $room->room_code ?: ('RM-' . $room->id) }}</span>
                                     </div>
                                     <h3 class="h5 mb-1">
-                                        <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}" class="text-dark">
+                                        <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}" class="text-dark">
                                             {{ $room->name }}
                                         </a>
                                     </h3>
@@ -146,12 +149,12 @@
                             <div class="p-4 pt-2">
                                 <div class="d-flex flex-wrap justify-content-between align-items-center p-3 rounded" style="background-color: var(--light);">
                                     <div class="d-flex gap-2">
-                                        <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}"
+                                        <a href="{{ route('room.detail', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}"
                                            class="btn btn-light btn-sm py-2 px-3">
                                             Xem chi tiết
                                         </a>
                                         @if($canBook)
-                                            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout]) }}"
+                                            <a href="{{ route('room.booking', ['id' => $room->id, 'checkin' => $checkin, 'checkout' => $checkout] + ($guestQuery ?? [])) }}"
                                                class="btn btn-primary btn-sm py-2 px-3">
                                                 Đặt riêng
                                             </a>
