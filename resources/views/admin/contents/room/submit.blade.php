@@ -113,7 +113,7 @@
                         <div class="form-group col-md-4 text-center mb-md-0">
                             <label class="font-weight-bold d-block text-left mb-1">Ảnh đại diện chính</label>
                             <div class="mb-2">
-                                <img id="preview_room_thumbnail" src="{{ asset('Frontend/images/room-1.jpg') }}"
+                                <img id="preview_room_thumbnail" src="{{ asset('images/room-1.jpg') }}"
                                      alt="Preview" class="img-thumbnail shadow-sm" style="max-height:110px; max-width:180px; object-fit:cover; border-radius:6px;">
                             </div>
                             <input type="file" name="upload_thumbnail" id="upload_room_thumbnail" class="form-control-file small" accept="image/*"

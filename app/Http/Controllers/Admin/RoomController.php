@@ -371,8 +371,7 @@ class RoomController extends Controller
     {
         if ($request->hasFile('upload_thumbnail') && $request->file('upload_thumbnail')->isValid()) {
             $file = $request->file('upload_thumbnail');
-            $filename = time() . '_thumb_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $filename);
+            $filename = \App\Support\ImageUpload::store($file, \App\Support\ImageUpload::IMAGES_DIR, 'thumb_', 'upload_thumbnail');
             return $filename;
         }
         // Nếu có hidden input 'thumbnail' giữ giá trị cũ
@@ -392,8 +391,7 @@ class RoomController extends Controller
         if ($request->hasFile('upload_images')) {
             foreach ((array)$request->file('upload_images') as $file) {
                 if ($file && $file->isValid()) {
-                    $filename = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-                    $file->move(public_path('Frontend/images'), $filename);
+                    $filename = \App\Support\ImageUpload::store($file);
                     $images[] = $filename;
                 }
             }

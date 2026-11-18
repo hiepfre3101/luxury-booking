@@ -86,8 +86,6 @@
                     $rImgRaw = optional($roomObj)->image ?? $booking->room_image;
                     if ($roomObj && !empty($roomObj->main_image_url)) {
                         $roomImg = $roomObj->main_image_url;
-                    } elseif (!empty($rImgRaw) && file_exists(public_path('Frontend/images/' . $rImgRaw))) {
-                        $roomImg = asset('Frontend/images/' . $rImgRaw);
                     } elseif (!empty($rImgRaw) && file_exists(public_path('images/' . $rImgRaw))) {
                         $roomImg = asset('images/' . $rImgRaw);
                     } else {

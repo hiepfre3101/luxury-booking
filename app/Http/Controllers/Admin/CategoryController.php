@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin\CategoryModel;
 use App\Models\Admin\HotelModel;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
@@ -51,8 +50,7 @@ class CategoryController extends Controller
         $image = 'room-1.jpg';
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         CategoryModel::create([
@@ -93,8 +91,7 @@ class CategoryController extends Controller
         $image = $request->input('image', $category->image ?: 'room-1.jpg');
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         $category->update([

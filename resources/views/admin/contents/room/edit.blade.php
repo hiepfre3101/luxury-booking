@@ -112,7 +112,7 @@
                             <label class="font-weight-bold d-block text-left mb-1">Ảnh đại diện chính</label>
                             @php $currentThumb = old('thumbnail', $room->primary_image ?: 'room-1.jpg'); @endphp
                             <div class="mb-2">
-                                <img id="preview_room_thumbnail" src="{{ asset('Frontend/images/' . $currentThumb) }}"
+                                <img id="preview_room_thumbnail" src="{{ asset('images/' . $currentThumb) }}"
                                      alt="Preview" class="img-thumbnail shadow-sm" style="max-height:110px; max-width:180px; object-fit:cover; border-radius:6px;">
                             </div>
                             <input type="hidden" name="thumbnail" value="{{ $currentThumb }}">

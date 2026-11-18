@@ -6,8 +6,15 @@
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
         <h1 class="h3 mb-1 text-gray-800 font-weight-bold">Dashboard Thống Kê Hoạt Động</h1>
-        <p class="mb-0 text-muted small">Tổng quan công suất phòng, tình trạng đơn đặt phòng và doanh thu thực tế từ cơ sở dữ liệu.</p>
+        <p class="mb-0 text-muted small">
+            @if($canViewRevenue)
+                Tổng quan công suất phòng, tình trạng đơn đặt phòng và doanh thu thực tế từ cơ sở dữ liệu.
+            @else
+                Tổng quan vận hành: công suất phòng và tình trạng đơn đặt phòng. Số liệu doanh thu chỉ dành cho Quản lý.
+            @endif
+        </p>
     </div>
+    @if($canViewRevenue)
     <div class="d-flex align-items-center mt-3 mt-sm-0">
         <a href="{{ route('admin.report.export', ['type' => 'bookings', 'date_from' => $dateFrom, 'date_to' => $dateTo]) }}" class="btn btn-sm btn-primary shadow-sm mr-2 text-nowrap">
             <i class="fas fa-file-csv fa-sm text-white-50 mr-1"></i> DS Đặt Phòng (CSV)
@@ -19,6 +26,7 @@
             <i class="fas fa-bed fa-sm text-white-50 mr-1"></i> Công Suất Phòng (CSV)
         </a>
     </div>
+    @endif
 </div>
 
 <!-- Filter Bar (Bộ lọc Ngày, Tháng, Năm) -->
@@ -123,6 +131,25 @@
         </div>
     </div>
 
+    @if(!$canViewRevenue)
+    <!-- Nhân viên: lượt nhận / trả phòng hôm nay thay cho thẻ doanh thu -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Nhận / Trả Phòng Hôm Nay</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ number_format($arrivalsTodayCount) }} nhận / {{ number_format($departuresTodayCount) }} trả</div>
+                        <div class="stat-subtext mt-1">Đơn chờ duyệt: {{ number_format($urgentPendingCount) }} đơn</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-concierge-bell fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @else
     <!-- Doanh thu ghi nhận -->
     <div class="col-xl-3 col-md-6 mb-4">
         <div class="card border-left-info h-100 py-2">
@@ -138,7 +165,7 @@
                         </div>
                         @if(($noShowRevenue ?? 0) > 0)
                             <div class="stat-subtext mt-1 text-muted">
-                                <i class="fas fa-user-slash"></i> Gồm phí No-Show: {{ number_format($noShowRevenue) }}đ
+                                <i class="fas fa-user-slash"></i> Gồm phí vắng mặt: {{ number_format($noShowRevenue) }}đ
                             </div>
                         @endif
                     </div>
@@ -149,6 +176,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     <!-- Tổng số khách hàng -->
     <div class="col-xl-3 col-md-6 mb-4">
@@ -172,7 +200,7 @@
 <!-- Row Chuyên Ngành Khách Sạn: Bộ 3 Chỉ Số Sống Còn (Hospitality KPIs) -->
 <div class="row">
     <!-- 1. Tỷ lệ lấp đầy phòng (OCC %) -->
-    <div class="col-xl-4 col-md-4 mb-4">
+    <div class="{{ $canViewRevenue ? 'col-xl-4 col-md-4' : 'col-12' }} mb-4">
         <div class="card border-bottom-primary shadow-sm h-100 py-2" style="border-left: 4px solid #4e73df;">
             <div class="card-body py-2">
                 <div class="row no-gutters align-items-center">
@@ -195,6 +223,7 @@
         </div>
     </div>
 
+    @if($canViewRevenue)
     <!-- 2. Giá phòng bình quân mỗi lượt (ADR) -->
     <div class="col-xl-4 col-md-4 mb-4">
         <div class="card border-bottom-success shadow-sm h-100 py-2" style="border-left: 4px solid #1cc88a;">
@@ -238,6 +267,7 @@
             </div>
         </div>
     </div>
+    @endif
 </div>
 
 <!-- Row 2: KPI Cards (Chi tiết trạng thái đặt phòng) -->
@@ -315,6 +345,7 @@
 
 <!-- Row 3: Charts (Doanh thu theo tháng & Tỷ lệ sử dụng phòng) -->
 <div class="row">
+    @if($canViewRevenue)
     <!-- Biểu đồ 1: Doanh thu theo tháng -->
     <div class="col-xl-8 col-lg-7">
         <div class="card mb-4">
@@ -329,9 +360,10 @@
             </div>
         </div>
     </div>
+    @endif
 
     <!-- Biểu đồ 3: Tỷ lệ sử dụng phòng -->
-    <div class="col-xl-4 col-lg-5">
+    <div class="{{ $canViewRevenue ? 'col-xl-4 col-lg-5' : 'col-12' }}">
         <div class="card mb-4">
             <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
                 <h6 class="m-0 font-weight-bold text-primary">Tỷ Lệ Sử Dụng Phòng Hiện Tại</h6>
@@ -470,12 +502,14 @@
                                 <a href="{{ route('admin.booking.edit', $item->id) }}" class="btn btn-primary btn-sm" title="Sửa">
                                     <i class="fas fa-edit"></i>
                                 </a>
+                                @manager
                                 <button type="button" class="btn btn-danger btn-sm btn-delete-confirm"
                                         data-url="{{ route('admin.booking.destroy', $item->id) }}"
                                         data-name="đơn đặt phòng #{{ $item->booking_code ?: $item->id }}"
                                         title="Xóa">
                                     <i class="fas fa-trash"></i>
                                 </button>
+                                @endmanager
                             </td>
                         </tr>
                     @empty
@@ -494,13 +528,14 @@
 @section('js')
 <script>
     var monthLabels = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
-    var revenueData = @json(array_values($monthlyRevenue));
     var bookingsCountData = @json(array_values($monthlyBookings));
     var occupancyData = @json(array_values($occupancyChartData));
     var popularLabels = @json($popularRoomTypes->pluck('type_name'));
     var popularCounts = @json($popularRoomTypes->pluck('total_bookings'));
 
-    // 1. Biểu đồ doanh thu theo tháng
+    @if($canViewRevenue)
+    // 1. Biểu đồ doanh thu theo tháng (chỉ Quản lý trở lên)
+    var revenueData = @json(array_values($monthlyRevenue));
     var ctxRev = document.getElementById('monthlyRevenueChart');
     if (ctxRev) {
         new Chart(ctxRev, {
@@ -534,6 +569,7 @@
             }
         });
     }
+    @endif
 
     // 2. Biểu đồ tỷ lệ sử dụng phòng
     var ctxOcc = document.getElementById('roomOccupancyChart');

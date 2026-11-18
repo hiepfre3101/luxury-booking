@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin\RoomModel;
 use App\Models\Admin\RoomTypeModel;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class RoomTypeController extends Controller
 {
@@ -44,16 +43,19 @@ class RoomTypeController extends Controller
             'person_number' => 'required|integer|min:1|max:30',
             'bed_type' => 'nullable|string|max:100',
             'description' => 'nullable|string',
+            'upload_image' => \App\Support\ImageUpload::RULE,
         ], [
             'name.required' => 'Tên loại phòng là bắt buộc.',
             'person_number.required' => 'Sức chứa tiêu chuẩn là bắt buộc.',
+            'upload_image.image' => 'Hình ảnh phải là tệp ảnh hợp lệ.',
+            'upload_image.mimes' => 'Hình ảnh phải có định dạng: jpeg, png, jpg, webp, gif.',
+            'upload_image.max' => 'Hình ảnh không được vượt quá 5MB.',
         ]);
 
         $image = 'room-1.jpg';
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         RoomTypeModel::create([
@@ -89,16 +91,19 @@ class RoomTypeController extends Controller
             'person_number' => 'required|integer|min:1|max:30',
             'bed_type' => 'nullable|string|max:100',
             'description' => 'nullable|string',
+            'upload_image' => \App\Support\ImageUpload::RULE,
         ], [
             'name.required' => 'Tên loại phòng là bắt buộc.',
             'person_number.required' => 'Sức chứa tiêu chuẩn là bắt buộc.',
+            'upload_image.image' => 'Hình ảnh phải là tệp ảnh hợp lệ.',
+            'upload_image.mimes' => 'Hình ảnh phải có định dạng: jpeg, png, jpg, webp, gif.',
+            'upload_image.max' => 'Hình ảnh không được vượt quá 5MB.',
         ]);
 
         $image = $request->input('image', $type->image ?: 'room-1.jpg');
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         $type->update([

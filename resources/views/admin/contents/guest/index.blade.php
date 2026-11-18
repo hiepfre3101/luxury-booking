@@ -8,9 +8,11 @@
         <p class="mb-0 text-muted small">Xem danh sách tài khoản, tra cứu lịch sử đặt phòng, tìm kiếm khách hàng và quản lý trạng thái khóa/mở tài khoản.</p>
     </div>
     <div class="d-flex flex-wrap align-items-center mt-2 mt-sm-0" style="gap: 0.5rem;">
+        @manager
         <a href="{{ route('admin.guest.export') }}" class="btn btn-sm btn-info shadow-sm">
             <i class="fas fa-file-excel fa-sm mr-1"></i> Xuất Excel
         </a>
+        @endmanager
         <a href="{{ route('admin.guest.create') }}" class="btn btn-sm btn-primary shadow-sm">
             <i class="fas fa-plus fa-sm mr-1"></i> Thêm Khách Hàng
         </a>
@@ -106,12 +108,14 @@
                                         <i class="fas {{ $g->is_active ? 'fa-lock' : 'fa-unlock' }}"></i>
                                     </button>
                                 </form>
+                                @manager
                                 <button type="button" class="btn btn-danger btn-sm btn-delete-confirm"
                                         data-url="{{ route('admin.guest.destroy', $g->id) }}"
                                         data-name="khách hàng {{ $g->display_name }}"
                                         title="Xóa">
                                     <i class="fas fa-trash"></i>
                                 </button>
+                                @endmanager
                             </td>
                         </tr>
                     @empty

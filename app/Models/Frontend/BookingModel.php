@@ -30,7 +30,7 @@ class BookingModel extends Model
         'checked_in'  => 'Đã nhận phòng',
         'checked_out' => 'Đã trả phòng',
         'cancelled'   => 'Đã hủy',
-        'no_show'     => 'Vắng mặt (No-Show)',
+        'no_show'     => 'Vắng mặt',
     ];
 
     const PAYMENT_LABELS = [

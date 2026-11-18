@@ -669,7 +669,7 @@ class BookingService
                 $deadline = $lockedBooking->arrival_deadline_date;
                 throw ValidationException::withMessages([
                     'status' => [
-                        'Chưa thể ghi nhận vắng mặt (No-Show): khách vẫn có thể đến nhận phòng đến hết ngày '
+                        'Chưa thể ghi nhận vắng mặt: khách vẫn có thể đến nhận phòng đến hết ngày '
                         . ($deadline ? $deadline->format('d/m/Y') : 'nhận phòng')
                         . ($lockedBooking->hasConfirmedLateArrival() ? ' (ngày dự kiến đến đã xác nhận check-in muộn).' : '.')
                     ],
@@ -820,7 +820,7 @@ class BookingService
                 }
             } elseif ($newStatus === BookingModel::STATUS_NO_SHOW) {
                 $lockedBooking->cancelled_at = now();
-                $lockedBooking->cancel_reason = $note ?: 'Khách hàng không đến nhận phòng (No-Show)';
+                $lockedBooking->cancel_reason = $note ?: 'Khách hàng vắng mặt, không đến nhận phòng';
 
                 // Phí No-Show = số đêm đã giữ phòng (check-in muộn đã xác nhận) + đêm của ngày phải có mặt; mặc định 1 đêm
                 $chargeNights = $lockedBooking->no_show_charge_nights;
@@ -832,15 +832,15 @@ class BookingService
                     $refundAmount = max(0, (float)$lockedBooking->total_price - $fee);
                     $settlement = $refundAmount > 0
                         ? 'Khách đã thanh toán ' . number_format((float)$lockedBooking->total_price, 0, ',', '.') . ' VNĐ: cần hoàn lại '
-                            . number_format($refundAmount, 0, ',', '.') . ' VNĐ (= tổng tiền − phí No-Show), khách sạn giữ lại phí No-Show.'
-                        : 'Khách đã thanh toán, phí No-Show bằng toàn bộ giá trị đơn: không hoàn tiền.';
+                            . number_format($refundAmount, 0, ',', '.') . ' VNĐ (= tổng tiền − phí vắng mặt), khách sạn giữ lại phí vắng mặt.'
+                        : 'Khách đã thanh toán, phí vắng mặt bằng toàn bộ giá trị đơn: không hoàn tiền.';
                 } else {
-                    $settlement = 'Khách chưa thanh toán: cần thu phí No-Show ' . number_format($fee, 0, ',', '.')
+                    $settlement = 'Khách chưa thanh toán: cần thu phí vắng mặt ' . number_format($fee, 0, ',', '.')
                         . ' VNĐ qua tiền cọc hoặc thẻ bảo lãnh.';
                 }
 
                 $note = trim(($note ? $note . ' ' : '')
-                    . '(Đã ghi nhận vắng mặt No-Show và giải phóng quỹ phòng. Phí No-Show: '
+                    . '(Đã ghi nhận khách vắng mặt và giải phóng quỹ phòng. Phí vắng mặt: '
                     . number_format($fee, 0, ',', '.') . " VNĐ cho {$chargeNights} đêm"
                     . ($lockedBooking->held_nights > 0 ? ", gồm {$lockedBooking->held_nights} đêm giữ phòng check-in muộn" : '')
                     . '. ' . $settlement . ')');
