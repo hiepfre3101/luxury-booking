@@ -14,19 +14,20 @@
 
 ### 2.1. Tài khoản Quản trị viên (`http://localhost:8080/admin/login`)
 
-| Vai trò | Họ và tên | Email đăng nhập | Mật khẩu | Quyền hạn (`level`) |
+| Vai trò | Họ và tên | Email đăng nhập | Mật khẩu | Vai trò (`role`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Super Admin** | Nguyễn Quản Trị Viên | `admin@gmail.com` | `12345678` | Toàn quyền hệ thống (`level = 2`) |
-| **Lễ tân (Receptionist)** | Trần Lễ Tân | `letan@gmail.com` | `12345678` | Quản lý đặt phòng, Check-in/out (`level = 1`) |
-| **Quản lý (Manager)** | Lê Quản Lý Kinh Doanh | `quanly@gmail.com` | `12345678` | Quản lý doanh thu, báo cáo, phòng (`level = 1`) |
+| **Super Admin** | Nguyễn Văn Hiệp | `admin@gmail.com` | `12345678` | `super_admin`: toàn quyền hệ thống |
+| **Lễ tân / Nhân viên** | Nguyễn Thanh Hảo | `staff@gmail.com` | `12345678` | `staff`: quản lý đặt phòng, Check-in/out |
+| **Quản lý (Manager)** | Nguyễn Bá Hiến | `quanly@gmail.com` | `12345678` | `manager`: quản lý doanh thu, báo cáo, phòng |
 
 ### 2.2. Tài khoản Khách hàng (`http://localhost:8080/login`)
 
 | Họ và tên | Tên tài khoản | Email đăng nhập | Mật khẩu | Số điện thoại |
 | :--- | :--- | :--- | :--- | :--- |
-| **Phạm Khách Hàng** | `khachhang` | `khachhang@gmail.com` | `12345678` | `0912345678` |
-| **Nguyễn Thu Thủy** | `thuthuy` | `thuthuy@gmail.com` | `12345678` | `0987654321` |
-| **Hoàng Minh Tuấn** | `minhtuan` | `minhtuan@gmail.com` | `12345678` | `0933445566` |
+| **Phạm Hoàng Hiệp** | `phamhoanghiep` | `khachhang@gmail.com` | `12345678` | `0966888999` |
+| **Nguyễn Thu Thủy** | `nguyenthuthuy` | `thuthuy@gmail.com` | `12345678` | `0944555777` |
+| **Đặng Quốc Khánh** | `dangquockhanh` | `quockhanh@gmail.com` | `12345678` | `0933222111` |
+| **Vũ Minh Anh** | `vuminhanh` | `minhanh@gmail.com` | `12345678` | `0909123456` |
 
 ### 2.3. Mã giảm giá (Coupon) dùng thử khi đặt phòng
 
@@ -103,6 +104,19 @@ Sau đó mở trình duyệt tại:
 - **Trang chủ Khách hàng:** `http://localhost:8080`
 - **Trang Tìm kiếm & Lọc phòng:** `http://localhost:8080/search`
 - **Trang Quản trị Admin:** `http://localhost:8080/admin`
+
+> **Lưu ý:** Mỗi lần sửa `.env` phải tắt (`Ctrl+C`) và chạy lại `artisan serve`, vì Laravel 6 không nhận thay đổi `.env` khi server đang chạy.
+
+### Bước 4.1: Gửi email qua hàng đợi (Mailpit + Queue Worker)
+Email (đặt phòng, đổi trạng thái đơn, quên mật khẩu) được đẩy vào hàng đợi `jobs` để request trả về ngay, không phải chờ máy chủ mail.
+```bash
+# 1. Mail server giả lập để xem email (giao diện: http://localhost:8025)
+docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.21   # lần sau: docker start mailpit
+
+# 2. Worker gửi email ở nền (để chạy trong một terminal riêng)
+php artisan queue:work --tries=3
+```
+Cấu hình `.env` tương ứng: `QUEUE_CONNECTION=database`, `MAIL_DRIVER=smtp`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`, `MAIL_ENCRYPTION=null`. Nếu muốn gửi đồng bộ, không cần worker, đặt `QUEUE_CONNECTION=sync`.
 
 ### Bước 5: Chạy bộ kiểm thử tự động (Unit Test & Feature Test)
 Hệ thống đi kèm bộ kiểm thử tự động (7 phương thức kiểm thử đơn vị tại `tests/Unit/BookingServiceUnitTest.php` và 7 phương thức kiểm thử chức năng tại `tests/Feature/HotelBookingFeatureTest.php`) kiểm tra toàn diện cơ chế chống đặt phòng trùng lịch, tính tổng tiền/mã giảm giá, chuyển đổi trạng thái đơn, phân quyền bảo mật và toàn bộ 16 phân hệ Admin:
