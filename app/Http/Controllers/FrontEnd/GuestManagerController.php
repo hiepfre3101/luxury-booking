@@ -10,7 +10,6 @@ use App\Repositories\Frontend\GuestRepository;
 use App\Repositories\Frontend\StarRatingRepository;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class GuestManagerController extends Controller
 {
@@ -68,11 +67,8 @@ class GuestManagerController extends Controller
 
         if ($request->hasFile('image') && $request->file('image')->isValid()) {
             $file = $request->file('image');
-            $imageName = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('uploads'), $imageName);
+            $imageName = \App\Support\ImageUpload::store($file, \App\Support\ImageUpload::AVATARS_DIR);
             $dataUpdate['image'] = $imageName;
-        } elseif ($request->filled('image') && is_string($request->input('image'))) {
-            $dataUpdate['image'] = $request->input('image');
         }
 
         if ($request->filled('password')) {

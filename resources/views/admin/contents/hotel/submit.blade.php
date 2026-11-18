@@ -73,7 +73,7 @@
                     <h6 class="font-weight-bold text-gray-800 mb-3"><i class="fas fa-image mr-1 text-primary"></i> Hình Ảnh Đại Diện Khách Sạn</h6>
                     <div class="form-row align-items-center">
                         <div class="col-md-3 text-center mb-2 mb-md-0">
-                            <img id="preview_hotel_image" src="{{ asset('Frontend/images/room-1.jpg') }}"
+                            <img id="preview_hotel_image" src="{{ asset('images/room-1.jpg') }}"
                                  alt="Preview" class="img-thumbnail shadow-sm" style="max-height:120px; max-width:180px; object-fit:cover; border-radius:6px;">
                         </div>
                         <div class="col-md-9">

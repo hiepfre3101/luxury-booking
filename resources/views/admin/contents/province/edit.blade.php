@@ -35,7 +35,7 @@
                     <div class="form-row align-items-center">
                         <div class="col-md-3 text-center mb-2 mb-md-0">
                             @php $currentImg = old('province_image', $province->image ?: 'place-1.jpg'); @endphp
-                            <img id="preview_province_image" src="{{ asset('Frontend/images/' . $currentImg) }}"
+                            <img id="preview_province_image" src="{{ asset('images/' . $currentImg) }}"
                                  alt="Preview" class="img-thumbnail shadow-sm" style="max-height:120px; max-width:180px; object-fit:cover; border-radius:6px;">
                             <input type="hidden" name="province_image" value="{{ $currentImg }}">
                         </div>

@@ -19,7 +19,6 @@ use App\Repositories\Admin\HotelRepository;
 use App\Repositories\Admin\ProvinceRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 
 class HotelController extends Controller
@@ -130,8 +129,7 @@ class HotelController extends Controller
         $image = $request->input('hotel_image', 'room-1.jpg');
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         HotelModel::create([
@@ -164,8 +162,7 @@ class HotelController extends Controller
         $image = $request->input('hotel_image', $hotel->image ?: 'room-1.jpg');
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         $hotel->update([

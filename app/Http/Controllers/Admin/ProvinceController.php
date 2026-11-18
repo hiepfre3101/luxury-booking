@@ -8,7 +8,6 @@ use App\Models\Admin\CountryModel;
 use App\Models\Admin\HotelModel;
 use App\Models\Admin\ProvinceModel;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class ProvinceController extends Controller
 {
@@ -63,8 +62,7 @@ class ProvinceController extends Controller
         $image = 'place-1.jpg';
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         ProvinceModel::create([
@@ -90,8 +88,7 @@ class ProvinceController extends Controller
         $image = $request->input('province_image', $request->input('image', $province->image ?: 'place-1.jpg'));
         if ($request->hasFile('upload_image') && $request->file('upload_image')->isValid()) {
             $file = $request->file('upload_image');
-            $image = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('Frontend/images'), $image);
+            $image = \App\Support\ImageUpload::store($file);
         }
 
         $province->update([
