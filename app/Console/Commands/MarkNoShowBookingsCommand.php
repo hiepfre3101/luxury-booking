@@ -15,7 +15,7 @@ class MarkNoShowBookingsCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Kiểm toán đêm: tự động ghi nhận No-Show cho các đơn đã xác nhận mà khách không đến nhận phòng (tôn trọng check-in muộn đã xác nhận)';
+    protected $description = 'Kiểm toán đêm: tự động ghi nhận vắng mặt cho các đơn đã xác nhận mà khách không đến nhận phòng (tôn trọng check-in muộn đã xác nhận)';
 
     /**
      * @param  BookingService  $bookingService
@@ -25,7 +25,7 @@ class MarkNoShowBookingsCommand extends Command
     {
         $result = $bookingService->markNoShowBookings();
 
-        $this->info("Đã ghi nhận No-Show cho {$result['marked']} đơn.");
+        $this->info("Đã ghi nhận vắng mặt cho {$result['marked']} đơn.");
         if ($result['skipped_pending_review'] > 0) {
             $this->warn("Bỏ qua {$result['skipped_pending_review']} đơn có yêu cầu check-in muộn đang chờ duyệt, cần lễ tân xử lý thủ công.");
         }

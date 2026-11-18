@@ -168,22 +168,22 @@
                                 @endif
                                 @if($booking->status === 'no_show' && $booking->no_show_fee !== null)
                                 <tr class="table-dark font-weight-bold">
-                                    <td>Phí vắng mặt (No-Show) — {{ $booking->no_show_charge_nights }} đêm:</td>
+                                    <td>Phí vắng mặt — {{ $booking->no_show_charge_nights }} đêm:</td>
                                     <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
                                 </tr>
                                 @php $nsRefund = max(0, (float)$booking->total_price - (float)$booking->no_show_fee); @endphp
                                 @if($booking->payment_status === 'paid')
                                 <tr class="table-warning font-weight-bold">
                                     <td>
-                                        Cần hoàn lại cho khách (tổng tiền − phí No-Show):
-                                        <div class="font-weight-normal text-muted small mt-1">Khách đã thanh toán {{ number_format($booking->total_price) }} VNĐ. Sau khi hoàn, giữ trạng thái "Đã thanh toán" để phí No-Show được tính vào thực thu.</div>
+                                        Cần hoàn lại cho khách (tổng tiền − phí vắng mặt):
+                                        <div class="font-weight-normal text-muted small mt-1">Khách đã thanh toán {{ number_format($booking->total_price) }} VNĐ. Sau khi hoàn, giữ trạng thái "Đã thanh toán" để phí vắng mặt được tính vào thực thu.</div>
                                     </td>
                                     <td class="text-nowrap">{{ number_format($nsRefund) }} VNĐ</td>
                                 </tr>
                                 @elseif($booking->payment_status === 'unpaid')
                                 <tr class="table-warning font-weight-bold">
                                     <td>
-                                        Cần thu phí No-Show qua tiền cọc / thẻ bảo lãnh:
+                                        Cần thu phí vắng mặt qua tiền cọc / thẻ bảo lãnh:
                                         <div class="font-weight-normal text-muted small mt-1">Sau khi thu, cập nhật trạng thái thanh toán sang "Đã thanh toán".</div>
                                     </td>
                                     <td class="text-nowrap">{{ number_format($booking->no_show_fee) }} VNĐ</td>
@@ -347,9 +347,11 @@
                 @php
 
                     $allowedNext = \App\Models\Frontend\BookingModel::ALLOWED_TRANSITIONS[$booking->status] ?? [];
-                    // Chỉ cho phép ghi nhận No-Show sau giờ chốt (qua nửa đêm ngày khách phải có mặt)
-                    if (!$booking->canBeMarkedNoShow()) {
-                        $allowedNext = array_values(array_diff($allowedNext, ['no_show']));
+                    // Chỉ cho phép ghi nhận No-Show sau giờ chốt (qua nửa đêm ngày khách phải có mặt).
+                    // Trước giờ chốt vẫn hiển thị lựa chọn nhưng khóa lại, kèm ngày được phép ghi nhận.
+                    $noShowLockedUntil = null;
+                    if (in_array('no_show', $allowedNext, true) && !$booking->canBeMarkedNoShow() && $booking->arrival_deadline_date) {
+                        $noShowLockedUntil = $booking->arrival_deadline_date->copy()->addDay();
                     }
 
                 @endphp
@@ -368,17 +370,32 @@
 
                                 @foreach($allowedNext as $nextSt)
 
-                                    <option value="{{ $nextSt }}">
+                                    @if($nextSt === 'no_show' && $noShowLockedUntil)
+                                        <option value="no_show" disabled>
+                                            &rarr; {{ \App\Models\Frontend\BookingModel::STATUS_LABELS['no_show'] }} (ghi nhận được từ 00:00 ngày {{ $noShowLockedUntil->format('d/m/Y') }})
+                                        </option>
+                                    @else
+                                        <option value="{{ $nextSt }}">
 
-                                        &rarr; {{ \App\Models\Frontend\BookingModel::STATUS_LABELS[$nextSt] ?? $nextSt }}
+                                            &rarr; {{ \App\Models\Frontend\BookingModel::STATUS_LABELS[$nextSt] ?? $nextSt }}
 
-                                    </option>
+                                        </option>
+                                    @endif
 
                                 @endforeach
 
                             </select>
 
                             <small class="text-muted">Hệ thống chỉ hiển thị các bước chuyển trạng thái hợp lệ theo quy tắc nghiệp vụ.</small>
+                            @if($noShowLockedUntil)
+                                <small class="d-block text-warning mt-1">
+                                    <i class="fas fa-user-clock mr-1"></i>
+                                    Khách vẫn có thể đến nhận phòng đến hết ngày {{ $booking->arrival_deadline_date->format('d/m/Y') }}{{ $booking->hasConfirmedLateArrival() ? ' (ngày dự kiến đến đã xác nhận check-in muộn)' : '' }}.
+                                    @if($booking->status === 'confirmed' && $booking->late_arrival_status !== \App\Models\Frontend\BookingModel::LATE_ARRIVAL_REQUESTED)
+                                        Hệ thống tự ghi nhận vắng mặt lúc 00:30 ngày {{ $noShowLockedUntil->format('d/m/Y') }} nếu khách không đến.
+                                    @endif
+                                </small>
+                            @endif
 
                         </div>
 
@@ -469,13 +486,13 @@
                             @csrf
                             <input type="hidden" name="status" value="no_show">
                             <div class="form-group mb-2">
-                                <label class="font-weight-bold text-gray-700">Cập nhật trạng thái thanh toán (đối soát phí No-Show)</label>
+                                <label class="font-weight-bold text-gray-700">Cập nhật trạng thái thanh toán (đối soát phí vắng mặt)</label>
                                 <select name="payment_status" class="form-control">
                                     @foreach(\App\Models\Frontend\BookingModel::PAYMENT_LABELS as $pKey => $pLabel)
                                         <option value="{{ $pKey }}" {{ $booking->payment_status === $pKey ? 'selected' : '' }}>{{ $pLabel }}</option>
                                     @endforeach
                                 </select>
-                                <small class="text-muted">"Đã thanh toán" = khách sạn đã giữ/thu được phí No-Show (tính vào thực thu).</small>
+                                <small class="text-muted">"Đã thanh toán" = khách sạn đã giữ/thu được phí vắng mặt (tính vào thực thu).</small>
                             </div>
                             <button type="submit" class="btn btn-outline-primary btn-sm btn-block font-weight-bold">
                                 <i class="fas fa-save mr-1"></i> Lưu Trạng Thái Thanh Toán
@@ -514,7 +531,7 @@
                             @if(!empty($booking->late_arrival_note))
                                 <div class="mt-1"><em>Ghi chú: {{ $booking->late_arrival_note }}</em></div>
                             @endif
-                            <div class="mt-1">Job No-Show tự động sẽ bỏ qua đơn này cho tới khi được xử lý.</div>
+                            <div class="mt-1">Hệ thống sẽ không tự ghi nhận vắng mặt cho đơn này cho tới khi yêu cầu được xử lý.</div>
                         </div>
                     @elseif($laStatus === 'confirmed')
                         <p class="small mb-3">
@@ -525,7 +542,7 @@
                             @if($booking->held_nights > 0)
                                 <br>Đêm giữ phòng: <strong>{{ $booking->held_nights }} đêm</strong>, đã tính trong tổng tiền.
                             @endif
-                            <br>Nếu khách không đến, sau ngày này hệ thống ghi nhận No-Show với phí <strong>{{ $booking->no_show_charge_nights }} đêm</strong>
+                            <br>Nếu khách không đến, sau ngày này hệ thống ghi nhận vắng mặt với phí <strong>{{ $booking->no_show_charge_nights }} đêm</strong>
                             (~{{ number_format($booking->nightly_rate * $booking->no_show_charge_nights) }} VNĐ).
                         </p>
                     @else
