@@ -173,11 +173,13 @@
                                 <a href="{{ route('admin.booking.edit', $b->id) }}" class="btn btn-primary btn-sm" title="Sửa">
                                     <i class="fas fa-edit"></i>
                                 </a>
+                                @manager
                                 <button type="button" class="btn btn-danger btn-sm btn-delete-confirm"
                                         data-url="{{ route('admin.booking.destroy', $b->id) }}"
                                         data-name="đơn #{{ $b->booking_code ?: $b->id }}">
                                     <i class="fas fa-trash"></i>
                                 </button>
+                                @endmanager
                             </td>
                         </tr>
                     @empty

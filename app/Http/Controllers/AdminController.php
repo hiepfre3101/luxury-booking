@@ -9,6 +9,7 @@ use App\Models\Frontend\BookingModel;
 use App\Models\Frontend\GuestModel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
@@ -179,7 +180,19 @@ class AdminController extends Controller
         // RevPAR: Doanh thu trên mỗi phòng sẵn có (Revenue Per Available Room)
         $kpiRevPar = $totalRooms > 0 ? round($roomRevenue / $totalRooms) : 0;
 
+        // Phân quyền: Nhân viên (staff) chỉ xem số liệu vận hành, không nhận dữ liệu doanh thu
+        // (bỏ ngay tại server để số liệu không lộ ra HTML / JavaScript của trang)
+        /** @var \App\Models\Admin\AdminModel|null $currentAdmin */
+        $currentAdmin = Auth::guard('admin')->user();
+        $canViewRevenue = $currentAdmin && $currentAdmin->isManagerOrAbove();
+        if (!$canViewRevenue) {
+            $recognizedRevenue = $noShowRevenue = $actualPaidRevenue = $pendingCollectionRevenue = null;
+            $kpiAdr = $kpiRevPar = null;
+            $monthlyRevenue = [];
+        }
+
         return view('admin.dashboard', compact(
+            'canViewRevenue',
             'year',
             'month',
             'dateFrom',

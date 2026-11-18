@@ -205,8 +205,8 @@
                                         <form action="{{ route('admin.booking.status', $item->id) }}" method="POST" class="d-inline">
                                             @csrf
                                             <input type="hidden" name="status" value="no_show">
-                                            <input type="hidden" name="admin_note" value="Khách vắng mặt không đến nhận phòng (No-Show)">
-                                            <button type="submit" class="btn btn-outline-dark btn-sm" title="Báo khách vắng mặt (No-Show)" onclick="return confirm('Xác nhận khách vắng mặt (No-Show) để giải phóng phòng?');">
+                                            <input type="hidden" name="admin_note" value="Khách vắng mặt, không đến nhận phòng">
+                                            <button type="submit" class="btn btn-outline-dark btn-sm" title="Báo khách vắng mặt" onclick="return confirm('Xác nhận khách vắng mặt để giải phóng phòng?');">
                                                 <i class="fas fa-user-slash"></i>
                                             </button>
                                         </form>
@@ -228,12 +228,14 @@
                                 <a href="{{ route('admin.booking.edit', $item->id) }}" class="btn btn-primary btn-sm" title="Sửa thông tin đơn">
                                     <i class="fas fa-edit"></i>
                                 </a>
+                                @manager
                                 <button type="button" class="btn btn-danger btn-sm btn-delete-confirm"
                                         data-url="{{ route('admin.booking.destroy', $item->id) }}"
                                         data-name="đơn đặt phòng #{{ $item->booking_code ?: $item->id }}"
                                         title="Xóa">
                                     <i class="fas fa-trash"></i>
                                 </button>
+                                @endmanager
                             </td>
                         </tr>
                     @empty

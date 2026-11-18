@@ -130,7 +130,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
         Route::get('/', 'AdminController@index')->name('dashboard');
         Route::get('/homepage', 'AdminController@index')->name('homepage');
         Route::get('/dashboard', 'AdminController@index')->name('dashboard.index');
-        Route::get('/reports/export', 'AdminController@exportReport')->name('report.export');
+        Route::get('/reports/export', 'AdminController@exportReport')->middleware('role:manager')->name('report.export');
 
         // Hồ sơ quản trị viên
         Route::get('profile', 'Admin\AdminManagerController@show')->name('profile');
@@ -149,7 +149,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
         Route::post('booking/status/{id}', 'Admin\BookingManagerController@updateStatus')->where('id', '[0-9]+')->name('booking.status');
         Route::post('booking/relocate/{id}', 'Admin\BookingManagerController@relocate')->where('id', '[0-9]+')->name('booking.relocate');
         Route::post('booking/late-arrival/{id}', 'Admin\BookingManagerController@reviewLateArrival')->where('id', '[0-9]+')->name('booking.late_arrival');
-        Route::post('booking/delete/{id}', 'Admin\BookingManagerController@destroy')->where('id', '[0-9]+')->name('booking.destroy');
+        // Xóa vĩnh viễn đơn: chỉ Quản lý trở lên (nhân viên hủy đơn qua đổi trạng thái để còn lưu lịch sử)
+        Route::post('booking/delete/{id}', 'Admin\BookingManagerController@destroy')->where('id', '[0-9]+')->middleware('role:manager')->name('booking.destroy');
 
         // 3. Lịch đặt phòng trực quan (Day / Week / Month)
         Route::get('room/detail', 'Admin\RoomDetailController@index')->name('room.detail');
@@ -240,20 +241,25 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.'], function () {
         Route::get('guest/create', 'Admin\GuestController@create')->name('guest.create');
         Route::get('guest/edit/{id}', 'Admin\GuestController@edit')->where('id', '[0-9]+')->name('guest.edit');
         Route::get('guest/star-rating/{id}', 'Admin\GuestController@getStarRating')->where('id', '[0-9]+')->name('guest.star_rating');
-        Route::get('guest/export', 'Admin\GuestController@export')->name('guest.export');
         Route::post('guest', 'Admin\GuestController@store')->name('guest.store');
         Route::post('guest/{id}', 'Admin\GuestController@update')->where('id', '[0-9]+')->name('guest.update');
         Route::post('guest/toggle/{id}', 'Admin\GuestController@toggleStatus')->where('id', '[0-9]+')->name('guest.toggle');
-        Route::post('guest/delete/{id}', 'Admin\GuestController@destroy')->where('id', '[0-9]+')->name('guest.destroy');
-        Route::post('guest/import', 'Admin\GuestController@import')->name('guest.import');
+        // Xuất / nhập hàng loạt và xóa tài khoản khách hàng: chỉ Quản lý trở lên
+        Route::group(['middleware' => 'role:manager'], function () {
+            Route::get('guest/export', 'Admin\GuestController@export')->name('guest.export');
+            Route::post('guest/delete/{id}', 'Admin\GuestController@destroy')->where('id', '[0-9]+')->name('guest.destroy');
+            Route::post('guest/import', 'Admin\GuestController@import')->name('guest.import');
+        });
 
-        // 13. Bảng admins - Quản lý Quản trị viên / Nhân sự
-        Route::get('staff', 'Admin\StaffController@index')->name('staff');
-        Route::get('staff/create', 'Admin\StaffController@create')->name('staff.create');
-        Route::post('staff', 'Admin\StaffController@store')->name('staff.store');
-        Route::get('staff/edit/{id}', 'Admin\StaffController@edit')->where('id', '[0-9]+')->name('staff.edit');
-        Route::post('staff/{id}', 'Admin\StaffController@update')->where('id', '[0-9]+')->name('staff.update');
-        Route::post('staff/delete/{id}', 'Admin\StaffController@destroy')->where('id', '[0-9]+')->name('staff.destroy');
+        // 13. Bảng admins - Quản lý Quản trị viên / Nhân sự: chỉ Super Admin
+        Route::group(['middleware' => 'role:super_admin'], function () {
+            Route::get('staff', 'Admin\StaffController@index')->name('staff');
+            Route::get('staff/create', 'Admin\StaffController@create')->name('staff.create');
+            Route::post('staff', 'Admin\StaffController@store')->name('staff.store');
+            Route::get('staff/edit/{id}', 'Admin\StaffController@edit')->where('id', '[0-9]+')->name('staff.edit');
+            Route::post('staff/{id}', 'Admin\StaffController@update')->where('id', '[0-9]+')->name('staff.update');
+            Route::post('staff/delete/{id}', 'Admin\StaffController@destroy')->where('id', '[0-9]+')->name('staff.destroy');
+        });
 
         // 14. Bảng star_rating - Quản lý Đánh giá phòng
         Route::get('star-rating', 'Admin\StarRatingController@index')->name('star_rating');

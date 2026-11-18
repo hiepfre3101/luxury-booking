@@ -156,12 +156,14 @@
         </a>
     </li>
 
+    @superadmin
     <li class="nav-item {{ request()->routeIs('admin.staff*') ? 'active' : '' }}">
         <a class="nav-link" href="{{ route('admin.staff') }}">
             <i class="fas fa-fw fa-user-shield"></i>
             <span>Quản Lý Quản Trị Viên</span>
         </a>
     </li>
+    @endsuperadmin
 
     <!-- Divider -->
     <div class="sidebar-divider d-none d-md-block my-2"></div>
