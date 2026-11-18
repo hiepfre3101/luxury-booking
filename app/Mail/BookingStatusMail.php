@@ -4,12 +4,27 @@ namespace App\Mail;
 
 use App\Models\Frontend\BookingModel;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class BookingStatusMail extends Mailable
+/**
+ * Email thông báo trạng thái đơn đặt phòng.
+ *
+ * ShouldQueue: Mail::send() chỉ đẩy job vào hàng đợi rồi trả response ngay; tiến trình
+ * `php artisan queue:work` gửi email ở nền. Nhờ vậy khách / lễ tân không phải chờ SMTP
+ * (vài giây mỗi email, tới 30 giây nếu máy chủ mail không phản hồi).
+ */
+class BookingStatusMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    /** Thử gửi lại tối đa 3 lần, cách nhau 60 giây, nếu máy chủ mail tạm lỗi. */
+    public $tries = 3;
+    public $retryAfter = 60;
+
+    /** Đơn đã bị xóa trước khi worker kịp gửi → bỏ qua job thay vì báo lỗi. */
+    public $deleteWhenMissingModels = true;
 
     public $booking;
     public $eventType;
