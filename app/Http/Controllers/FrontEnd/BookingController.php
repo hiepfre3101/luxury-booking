@@ -232,7 +232,7 @@ class BookingController extends Controller
                         $isLastLine = $index === $lineCount - 1;
                         // Mỗi dòng giữ lại ít nhất 1 người lớn cho các dòng phía sau
                         $reserveForRest = $lineCount - $index - 1;
-                        $adultCap = max(1, (int)$rmObj->max_guests * $qty);
+                        $adultCap = max(1, (int)$rmObj->max_capacity * $qty);
                         $childCap = max(0, (int)($rmObj->max_children ?? 2) * $qty);
                         $lineAdults = $isLastLine
                             ? max(1, $adultsLeft)

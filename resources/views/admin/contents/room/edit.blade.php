@@ -91,7 +91,7 @@
                 <div class="form-group col-md-4">
                     <label class="font-weight-bold">Người lớn tối đa <span class="text-danger">*</span></label>
                     <div class="input-group">
-                        <input type="number" name="capacity" value="{{ old('capacity', $room->max_guests) }}" min="1" class="form-control" required>
+                        <input type="number" name="capacity" value="{{ old('capacity', $room->max_capacity) }}" min="1" class="form-control" required>
                         <div class="input-group-append"><span class="input-group-text">người</span></div>
                     </div>
                 </div>

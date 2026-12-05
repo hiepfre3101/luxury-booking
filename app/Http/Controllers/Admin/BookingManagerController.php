@@ -241,10 +241,16 @@ class BookingManagerController extends Controller
                 $room = RoomModel::where('id', (int)$request->input('room_id'))->lockForUpdate()->firstOrFail();
 
                 // Kiểm tra sức chứa tối đa của phòng
-                $maxAllowedAdults = max(1, (int)$room->max_guests) * $qtyVal;
+                $maxAllowedAdults = max(1, (int)$room->max_capacity) * $qtyVal;
                 if ($adultVal > $maxAllowedAdults) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'adult_number' => ["Số lượng người lớn ({$adultVal} người) vượt quá sức chứa tối đa của {$qtyVal} phòng ({$maxAllowedAdults} người)."],
+                    ]);
+                }
+                $maxAllowedGuests = max(1, (int)$room->max_guests) * $qtyVal;
+                if ($adultVal + $childVal > $maxAllowedGuests) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'children_number' => ["Tổng số khách vượt quá giới hạn của {$qtyVal} phòng ({$maxAllowedGuests} người gồm cả trẻ em)."],
                     ]);
                 }
 

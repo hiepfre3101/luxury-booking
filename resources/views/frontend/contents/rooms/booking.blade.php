@@ -107,14 +107,14 @@
                                 <div class="col-sm-4">
                                     <label class="form-label fw-bold" for="bf_quantity">Số lượng phòng</label>
                                     <input type="number" name="quantity" id="bf_quantity" class="form-control tabular-nums"
-                                           data-base-adults="{{ (int)($room->max_guests ?? $room->number_people ?? 2) }}"
+                                           data-base-adults="{{ (int)($room->max_capacity ?? 2) }}"
                                            data-base-children="{{ (int)($room->max_children ?? 1) }}"
                                            value="{{ old('quantity', $roomNumber ?? 1) }}" min="1" max="{{ max(1, $availableQty ?? $room->quantity) }}" required>
                                 </div>
                                 <div class="col-sm-4">
-                                    <label class="form-label fw-bold" for="bf_adults">Người lớn <small class="text-muted fw-normal">(Tối đa <span id="lblMaxAdults">{{ (int)($room->max_guests ?? $room->number_people ?? 2) * ($roomNumber ?? 1) }}</span>)</small></label>
+                                    <label class="form-label fw-bold" for="bf_adults">Người lớn <small class="text-muted fw-normal">(Tối đa <span id="lblMaxAdults">{{ (int)($room->max_capacity ?? 2) * ($roomNumber ?? 1) }}</span>)</small></label>
                                     <input type="number" name="adults" id="bf_adults" class="form-control tabular-nums"
-                                           value="{{ old('adults', $adultNumber ?? min(2, $room->max_guests ?? $room->number_people ?? 2)) }}" min="1" max="{{ (int)($room->max_guests ?? $room->number_people ?? 2) * ($roomNumber ?? 1) }}" required>
+                                           value="{{ old('adults', $adultNumber ?? min(2, $room->max_capacity ?? 2)) }}" min="1" max="{{ (int)($room->max_capacity ?? 2) * ($roomNumber ?? 1) }}" required>
                                 </div>
                                 <div class="col-sm-4">
                                     <label class="form-label fw-bold" for="bf_children">Trẻ em</label>
