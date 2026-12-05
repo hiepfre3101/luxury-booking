@@ -436,17 +436,17 @@ class BookingService
             $adultNumber = max(1, (int)($data['adult_number'] ?? 1));
             $childrenNumber = max(0, (int)($data['children_number'] ?? 0));
 
-            // 3. Kiểm tra sức chứa tối đa của phòng (Người lớn + Trẻ em)
-            $maxCapacity = max(1, (int)$room->max_guests) * $roomNumber;
-            $maxChildrenAllowed = ((int)($room->max_children ?? 2)) * $roomNumber;
-            if ($adultNumber > $maxCapacity) {
+            // 3. Kiểm tra sức chứa: người lớn không vượt sức chứa tiêu chuẩn, tổng khách không vượt sức chứa + trẻ em tối đa
+            $maxAdults = max(1, (int)$room->max_capacity) * $roomNumber;
+            $maxTotalGuests = max(1, (int)$room->max_guests) * $roomNumber;
+            if ($adultNumber > $maxAdults) {
                 throw ValidationException::withMessages([
-                    'adult_number' => ["Số lượng người lớn ({$adultNumber} người) vượt quá sức chứa tối đa của {$roomNumber} phòng ({$maxCapacity} người). Vui lòng đặt thêm phòng."],
+                    'adult_number' => ["Số lượng người lớn ({$adultNumber} người) vượt quá sức chứa tối đa của {$roomNumber} phòng ({$maxAdults} người). Vui lòng đặt thêm phòng."],
                 ]);
             }
-            if ($childrenNumber > $maxChildrenAllowed && ($adultNumber + $childrenNumber) > $maxCapacity) {
+            if ($adultNumber + $childrenNumber > $maxTotalGuests) {
                 throw ValidationException::withMessages([
-                    'children_number' => ["Số lượng trẻ em đi kèm ({$childrenNumber} bé) vượt quá giới hạn tối đa của {$roomNumber} phòng ({$maxChildrenAllowed} bé)."],
+                    'children_number' => ["Tổng số khách (" . ($adultNumber + $childrenNumber) . " người) vượt quá giới hạn của {$roomNumber} phòng ({$maxTotalGuests} người gồm cả trẻ em). Vui lòng đặt thêm phòng."],
                 ]);
             }
 
